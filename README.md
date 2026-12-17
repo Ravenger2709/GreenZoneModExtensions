@@ -4,7 +4,7 @@
 
 A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock advanced dual-weapon vehicle turrets and underbarrel grenade launchers (UBGL) for modded content — while keeping mods **100% playable standalone** without the plugin installed.
 
-> **Companion Steam Workshop Mod:** **GreenZone: Combined Arms** (Mi-24V/P Hind, BRDM-2, GAZ-39371 Vodnik, M16A3+M203, AK-74+GP-25)
+> **Companion Steam Workshop Mod:** [**GreenZone: Combined Arms**](https://steamcommunity.com/sharedfiles/filedetails/?id=3857648737) (Workshop ID `3857648737`) (Mi-24V/P Hind, BRDM-2, GAZ-39371 Vodnik, M16A3+M203, AK-74+GP-25)
 >
 > **Try It Live / Попробовать вживую на сервере:** `178.168.208.14:43000` (GreenZone Server)
 
