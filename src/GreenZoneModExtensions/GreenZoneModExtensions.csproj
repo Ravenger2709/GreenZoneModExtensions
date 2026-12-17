@@ -1,0 +1,64 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <AssemblyName>GreenZoneModExtensions</AssemblyName>
+    <RootNamespace>GreenZone.ModExtensions</RootNamespace>
+    <Version>2026.12.16.4</Version>
+    <AssemblyVersion>2026.12.16.4</AssemblyVersion>
+    <FileVersion>2026.12.16.4</FileVersion>
+    <InformationalVersion>GZME-20261216.004-heli-rocket-rotor-safety</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+
+    <UnturnedManagedDirectory Condition="'$(UnturnedManagedDirectory)' == ''">$(MSBuildProjectDirectory)/../../lib/Managed</UnturnedManagedDirectory>
+
+    <UnturnedRocketDirectory Condition="'$(UnturnedRocketDirectory)' == ''">$(MSBuildProjectDirectory)/../../lib/Rocket</UnturnedRocketDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GreenZoneVehicleState.Contracts\GreenZoneVehicleState.Contracts.csproj">
+      <Private>true</Private>
+    </ProjectReference>
+
+    <Reference Include="Rocket.Core">
+      <HintPath>$(UnturnedRocketDirectory)/Rocket.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Rocket.API">
+      <HintPath>$(UnturnedRocketDirectory)/Rocket.API.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Rocket.Unturned">
+      <HintPath>$(UnturnedRocketDirectory)/Rocket.Unturned.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(UnturnedManagedDirectory)/Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="SDG.NetTransport">
+      <HintPath>$(UnturnedManagedDirectory)/SDG.NetTransport.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="com.rlabrecque.steamworks.net">
+      <HintPath>$(UnturnedManagedDirectory)/com.rlabrecque.steamworks.net.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(UnturnedManagedDirectory)/UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(UnturnedManagedDirectory)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(UnturnedManagedDirectory)/UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

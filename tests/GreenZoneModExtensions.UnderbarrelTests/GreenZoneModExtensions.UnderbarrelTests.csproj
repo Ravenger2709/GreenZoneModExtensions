@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\UnderbarrelWeaponPairConfig.cs"
+             Link="Production\UnderbarrelWeaponPairConfig.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\UnderbarrelLauncherConfig.cs"
+             Link="Production\UnderbarrelLauncherConfig.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\UnderbarrelJsonCodec.cs"
+             Link="Production\UnderbarrelJsonCodec.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\UnderbarrelConfigStore.cs"
+             Link="Production\UnderbarrelConfigStore.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\GunAttachmentState.cs"
+             Link="Production\GunAttachmentState.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\UnderbarrelStateModels.cs"
+             Link="Production\UnderbarrelStateModels.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\RecoveryJournalStore.cs"
+             Link="Production\RecoveryJournalStore.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\IClock.cs"
+             Link="Production\IClock.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\IPlayerWeaponInventoryAdapter.cs"
+             Link="Production\IPlayerWeaponInventoryAdapter.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\UnderbarrelLauncherCoordinator.cs"
+             Link="Production\UnderbarrelLauncherCoordinator.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\UnderbarrelLauncherModule.cs"
+             Link="Production\UnderbarrelLauncherModule.cs" />
+  </ItemGroup>
+</Project>

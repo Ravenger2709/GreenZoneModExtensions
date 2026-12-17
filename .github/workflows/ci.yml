@@ -1,0 +1,14 @@
+name: Unit Tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Run Core & VehicleMultiWeapon Tests
+        run: dotnet run --project tests/GreenZoneModExtensions.Tests/GreenZoneModExtensions.Tests.csproj -c Release
+      - name: Run UnderbarrelLauncher Tests
+        run: dotnet run --project tests/GreenZoneModExtensions.UnderbarrelTests/GreenZoneModExtensions.UnderbarrelTests.csproj -c Release
