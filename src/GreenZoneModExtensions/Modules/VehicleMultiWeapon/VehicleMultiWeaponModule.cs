@@ -1,6 +1,7 @@
 using System;
 using GreenZone.ModExtensions.Contracts;
 using GreenZone.VehicleState.Contracts;
+using SDG.NetTransport;
 using SDG.Unturned;
 using Steamworks;
 using UnityEngine;
@@ -19,11 +20,29 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         /// <summary>Canonical cross-plugin vehicle state extension identifier.</summary>
         public const string VehicleStateExtensionId = "gzme.vehicle-multi-weapon";
 
+        /// <summary>Canonical 902V Tucha 81mm smoke launcher turret item ID.</summary>
+        public const ushort TuchaSmokeLauncherItemId = 24301;
+
+        private static readonly ClientInstanceMethod<Vector3, Vector3, ushort, ushort> SendPlayProjectRpc =
+            ClientInstanceMethod<Vector3, Vector3, ushort, ushort>.Get(typeof(UseableGun), "ReceivePlayProject");
+
+        // 5 extra mortar tubes flanking the original center grenade -> full 6-tube 902V "Tucha" wide low crescent salvo!
+        // (yawDeg, pitchBoostDeg, lateralOffsetMeters)
+        private static readonly (float yawDeg, float pitchUpDeg, float sideOffsetM)[] TuchaExtraTubes =
+        {
+            (-38f, 4.0f, -1.10f),
+            (-23f, 5.5f, -0.80f),
+            (-9f,  6.5f, -0.45f),
+            (13f,  6.0f,  0.65f),
+            (32f,  4.5f,  1.05f),
+        };
+
         private readonly bool isEnabled;
         private IModExtensionsHost host;
         private VehicleMultiWeaponCoordinator coordinator;
         private bool subscribed;
         private bool registeredVehicleStateExtension;
+        private bool isSpawningTuchaSalvo;
         private float rotorFlipCheckTimer;
         private static readonly Collider[] RotorOverlapBuffer = new Collider[16];
 
@@ -334,6 +353,66 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                         Physics.IgnoreCollision(pc, vc, true);
                     }
                 }
+            }
+
+            // 902V "Tucha" 6-tube smoke mortar salvo: launch 5 extra fanned physical 3D6 grenades alongside
+            // the primary shot so all 6 tubes fire simultaneously and every grenade spawns its own smoke cloud!
+            if (!isSpawningTuchaSalvo && sender.equippedGunAsset != null && sender.equippedGunAsset.id == TuchaSmokeLauncherItemId)
+            {
+                SpawnTuchaExtraSalvoGrenades(sender, vehicle, projectile);
+            }
+        }
+
+        private void SpawnTuchaExtraSalvoGrenades(UseableGun sender, InteractableVehicle vehicle, GameObject primaryProjectile)
+        {
+            isSpawningTuchaSalvo = true;
+            try
+            {
+                Vector3 baseOrigin = primaryProjectile.transform.position;
+                Vector3 baseFwd = primaryProjectile.transform.up;
+                if (baseFwd.sqrMagnitude < 1e-4f)
+                {
+                    baseFwd = vehicle.transform.forward;
+                }
+                baseFwd.Normalize();
+
+                Vector3 right = Vector3.Cross(Vector3.up, baseFwd);
+                if (right.sqrMagnitude < 1e-4f)
+                {
+                    right = vehicle.transform.right;
+                }
+                right.Normalize();
+
+                byte[] eqState = sender.player.equipment.state;
+                ushort barrelId = (eqState != null && eqState.Length >= 8) ? BitConverter.ToUInt16(eqState, 6) : (ushort)0;
+                ushort magId = (eqState != null && eqState.Length >= 10) ? BitConverter.ToUInt16(eqState, 8) : (ushort)24201;
+
+                for (int i = 0; i < TuchaExtraTubes.Length; i++)
+                {
+                    var tube = TuchaExtraTubes[i];
+                    Vector3 dir = (Quaternion.AngleAxis(tube.yawDeg, Vector3.up)
+                        * Quaternion.AngleAxis(-tube.pitchUpDeg, right)
+                        * baseFwd).normalized;
+                    Vector3 origin = baseOrigin + right * tube.sideOffsetM + Vector3.up * 0.16f;
+
+                    sender.ReceivePlayProject(origin, dir, barrelId, magId);
+                    SendPlayProjectRpc.Invoke(
+                        sender.GetNetId(),
+                        ENetReliability.Reliable,
+                        Provider.GatherClientConnections(),
+                        origin,
+                        dir,
+                        barrelId,
+                        magId);
+                }
+            }
+            catch (Exception ex)
+            {
+                host?.LogWarning(ModuleId, $"Failed spawning extra 902V Tucha smoke salvo grenades: {ex.Message}");
+            }
+            finally
+            {
+                isSpawningTuchaSalvo = false;
             }
         }
 

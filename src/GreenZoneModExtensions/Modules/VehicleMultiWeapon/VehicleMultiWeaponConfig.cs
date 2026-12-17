@@ -119,7 +119,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         public List<VehicleWeaponProfileConfig> Profiles { get; set; } = new List<VehicleWeaponProfileConfig>();
 
         /// <summary>
-        /// Creates the built-in GreenZone default profile set (BRDM-2, Vodnik BPPU, Mi-24P Hind-F, Mi-24V Hind-E).
+        /// Creates the built-in GreenZone default profile set (BRDM-2, Vodnik BPPU, Mi-24P Hind-F, Mi-24V Hind-E, BMP-3).
         /// </summary>
         public static VehicleMultiWeaponConfig CreateDefault()
         {
@@ -234,6 +234,49 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                                 ItemId = 55834,
                                 ItemGuid = string.Empty,
                                 DefaultFiremode = WeaponSlotConfig.SemiFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "bmp3_gunner",
+                        Enabled = true,
+                        VehicleId = 18994,
+                        VehicleGuid = "e0bae970910046a4847b8a30fa0f13d3",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "2a70_100mm",
+                                ItemId = 20501,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.SemiFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "2a72_30mm",
+                                ItemId = 49412,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "9m117_atgm",
+                                ItemId = 49413,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.SemiFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "coax_pkt",
+                                ItemId = 49414,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
                                 SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
                             }
                         }

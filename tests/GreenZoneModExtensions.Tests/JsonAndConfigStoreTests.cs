@@ -56,11 +56,11 @@ namespace GreenZone.ModExtensions.Tests
             var rawJson = File.ReadAllText(store.ConfigFilePath, Encoding.UTF8);
             using var doc = JsonDocument.Parse(rawJson);
             var jsonProfiles = doc.RootElement.GetProperty("profiles");
-            AssertEx.Equal(4, jsonProfiles.GetArrayLength(), "default JSON must contain exactly 4 GreenZone profiles");
+            AssertEx.Equal(5, jsonProfiles.GetArrayLength(), "default JSON must contain exactly 5 GreenZone profiles");
 
             // Reload from disk to prove deterministic lossless round-trip.
             var reloaded = store.LoadOrCreate(host);
-            AssertEx.Equal(4, reloaded.Profiles.Count, "reloaded default config must have 4 profiles");
+            AssertEx.Equal(5, reloaded.Profiles.Count, "reloaded default config must have 5 profiles");
 
             // 1. BRDM-2
             var brdm = reloaded.Profiles[0];
@@ -115,6 +115,27 @@ namespace GreenZone.ModExtensions.Tests
             var jsonMi24vWeapons = jsonProfiles[3].GetProperty("weapons");
             AssertEx.Equal(3, jsonMi24vWeapons[0].GetProperty("defaultFiremode").GetInt32(), "Mi-24V JSON slot 0 defaultFiremode BURST (3)");
             AssertEx.Equal(1, jsonMi24vWeapons[1].GetProperty("defaultFiremode").GetInt32(), "Mi-24V JSON slot 1 defaultFiremode SEMI (1)");
+
+            // 5. BMP-3 Gunner Seat 1 (4-way V-switch: 100mm 2A70 -> 30mm 2A72 -> 9M117M1 Bastion ATGM -> Coax PKT)
+            var bmp3 = reloaded.Profiles[4];
+            AssertEx.Equal("bmp3_gunner", bmp3.ProfileId, "BMP-3 profileId");
+            AssertEx.Require(bmp3.Enabled, "BMP-3 profile enabled");
+            AssertEx.Equal((ushort)18994, bmp3.VehicleId, "BMP-3 vehicleId");
+            AssertEx.Equal(Guid.Parse("e0bae970910046a4847b8a30fa0f13d3"), bmp3.ParsedVehicleGuid, "BMP-3 vehicleGuid");
+            AssertEx.Equal((byte)1, bmp3.SeatIndex, "BMP-3 seatIndex");
+            AssertEx.Equal(4, bmp3.Weapons.Count, "BMP-3 4-slot weapon count");
+            AssertEx.Equal("2a70_100mm", bmp3.Weapons[0].SlotKey, "BMP-3 slot 0 key");
+            AssertEx.Equal((ushort)20501, bmp3.Weapons[0].ItemId, "BMP-3 slot 0 2A70 ID");
+            AssertEx.Equal((byte)1, bmp3.Weapons[0].DefaultFiremode, "BMP-3 slot 0 SEMI");
+            AssertEx.Equal("2a72_30mm", bmp3.Weapons[1].SlotKey, "BMP-3 slot 1 key");
+            AssertEx.Equal((ushort)49412, bmp3.Weapons[1].ItemId, "BMP-3 slot 1 2A72 ID");
+            AssertEx.Equal((byte)2, bmp3.Weapons[1].DefaultFiremode, "BMP-3 slot 1 AUTO");
+            AssertEx.Equal("9m117_atgm", bmp3.Weapons[2].SlotKey, "BMP-3 slot 2 key");
+            AssertEx.Equal((ushort)49413, bmp3.Weapons[2].ItemId, "BMP-3 slot 2 9M117 ATGM ID");
+            AssertEx.Equal((byte)1, bmp3.Weapons[2].DefaultFiremode, "BMP-3 slot 2 SEMI");
+            AssertEx.Equal("coax_pkt", bmp3.Weapons[3].SlotKey, "BMP-3 slot 3 key");
+            AssertEx.Equal((ushort)49414, bmp3.Weapons[3].ItemId, "BMP-3 slot 3 Coax PKT ID");
+            AssertEx.Equal((byte)2, bmp3.Weapons[3].DefaultFiremode, "BMP-3 slot 3 AUTO");
             AssertEx.Equal(config.Profiles.Count, reloaded.Profiles.Count, "initial and reloaded count match");
         }
 

@@ -2,20 +2,21 @@
 
 ![GreenZone: Combined Arms](docs/media/cover_preview.jpg)
 
-A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock advanced dual-weapon vehicle turrets and underbarrel grenade launchers (UBGL) for modded content — while keeping mods **100% playable standalone** without the plugin installed.
+A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock advanced multi-weapon vehicle turrets, multi-tube smoke salvos, and underbarrel grenade launchers (UBGL) for modded content — while keeping mods **100% playable standalone** without the plugin installed.
 
-> **Companion Steam Workshop Mod:** [**GreenZone: Combined Arms**](https://steamcommunity.com/sharedfiles/filedetails/?id=3857648737) (Workshop ID `3857648737`) (Mi-24V/P Hind, BRDM-2, GAZ-39371 Vodnik, M16A3+M203, AK-74+GP-25)
+> **Companion Steam Workshop Mod:** [**GreenZone: Combined Arms**](https://steamcommunity.com/sharedfiles/filedetails/?id=3857648737) (Workshop ID `3857648737`) (Mi-24V/P Hind, BMP-3 IFV, BRDM-2, GAZ-39371 Vodnik, M16A3+M203, AK-74+GP-25)
 >
-> **Try It Live / Попробовать вживую на сервере:** `178.168.208.14:43000` (GreenZone Server)
+> **Try It Live (PvE AI bots server):** `178.168.208.14:43000`
 
 ---
 
-## Key Features / Возможности
+## Key Features
 
-### 1. Vehicle Multi-Weapon Switching (`V` key / переключение вооружения техники на `V`)
-- Toggle coax machine guns, twin autocannons, rocket pods, and ATGMs on any configured vehicle turret seat (`VehicleMultiWeapon` module).
+### 1. Vehicle Multi-Weapon Switching (`V` key) & 902V Tucha Smoke Salvo
+- Toggle coax machine guns, autocannons, gun-launchers, rocket pods, and ATGMs on any configured vehicle turret seat (`VehicleMultiWeapon` module).
 - Each weapon keeps its own independent magazine, ammo count, and attachments seamlessly when switching back and forth.
 - **Pre-configured out of the box for GreenZone: Combined Arms:**
+  - **BMP-3 IFV** (`18994`) — Gunner 4-way cycle: 100mm 2A70 (`20501`) ↔ 30mm 2A72 (`49412`) ↔ 9M117M1 Bastion ATGM (`49413`) ↔ 7.62mm Coaxial PKT (`49414`), plus Commander 6-tube 902V Tucha (`24301`) volumetric smoke salvo
   - **BRDM-2** (`4401`) — 14.5mm KPVT (`12345`) ↔ 7.62mm Coaxial PKT (`49410`)
   - **GAZ-39371 Vodnik BPPU** (`401`) — 30mm 2A42 (`15455`) ↔ 7.62mm Coaxial PKT (`49411`)
   - **Mi-24V Hind** (`12004`) — Gunner: 12.7mm YakB-12.7 (`55823`) ↔ 9M114 Shturm-V ATGM (`55834`)
@@ -23,7 +24,7 @@ A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock
 - **Zero-Harmony, Official APIs only:** Uses native Unturned turret state & `SDG.Unturned` events — safe across game updates.
 - **Garage Persistence Ready:** Ships `GreenZoneVehicleState.Contracts.dll` so compatible garage plugins automatically save and restore alternate weapon ammo/state when storing vehicles.
 
-### 2. Underbarrel Grenade Launchers (`V` key / подствольные гранатомёты на `V`)
+### 2. Underbarrel Grenade Launchers (`V` key)
 - Toggle rifle ↔ 40mm UBGL mode (`UnderbarrelLauncher` module) with **zero item loss and anti-dupe protection**:
   - **M16A3 + M203** (`49600` ↔ `49601`, 40×46mm M406 HE `49602`)
   - **AK-74 + GP-25 Koster** (`49610` ↔ `49611`, 40mm VOG-25 HE `49612`)
@@ -32,12 +33,14 @@ A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock
 
 ### 3. Easy Mod Integration (Plug in your own mods!)
 - Both `Modules/VehicleMultiWeapon.json` and `Modules/UnderbarrelLauncher.json` are generated automatically on first boot.
-- Add any custom vehicle turret pair or rifle/UBGL pair by ID + GUID — no C# recompilation required!
+- Add any custom vehicle turret profile or rifle/UBGL pair by ID + GUID — no C# recompilation required!
 - Mods remain **backwards-compatible** without this plugin: vehicles still fire their primary turret, and rifles still work as normal assault rifles.
 
 ---
 
-## Gameplay Preview
+## Showcase & Gameplay Preview
+
+![BMP-3 IFV Showcase](docs/media/card_08_bmp3.jpg)
 
 | Mi-24P GSh-30-2K Cockpit HUD | Mi-24P S-5M Rocket Salvo |
 | :---: | :---: |
@@ -49,7 +52,7 @@ A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock
 
 ---
 
-## Installation / Установка на сервер
+## Installation
 
 1. Download the latest release ZIP from [**Releases**](https://github.com/Ravenger2709/GreenZoneModExtensions/releases).
 2. Copy `GreenZoneModExtensions.dll` to:
@@ -71,7 +74,7 @@ A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock
 
 ---
 
-## Building From Source / Сборка из исходников
+## Building From Source
 
 Requires **.NET 8 SDK** (or newer) and references to your Unturned server's `Managed` and `Rocket.Unturned` folders:
 
