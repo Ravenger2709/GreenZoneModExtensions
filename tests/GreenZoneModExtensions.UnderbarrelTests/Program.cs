@@ -51,6 +51,7 @@ namespace GreenZoneModExtensions.UnderbarrelTests
                 ("CrashRecovery_StaleJournalWithoutLauncherCleansUpWithoutDuping", TestStaleCrashRecoveryNoDupe),
                 ("OrphanLauncher_ConvertedSafelyToRifleWithoutCrashing", TestOrphanLauncherCleanup),
                 ("FailClosed_AbortsSwitchWhenInventoryReplaceFailsAndRollsBackJournal", TestReplaceFailureRollsBackJournal),
+                ("PvEBots_SyntheticPlayersAreCompletelyIgnoredAcrossLifecycle", TestSyntheticPvEBotsAreCompletelyIgnored),
                 ("StaticContract_NoHarmonyNoReflectionNoChatSpamAndExactModuleId", TestStaticSourceContract)
             };
 
@@ -1150,6 +1151,66 @@ namespace GreenZoneModExtensions.UnderbarrelTests
             }
         }
 
+        private static void TestSyntheticPvEBotsAreCompletelyIgnored()
+        {
+            string dir = CreateTempPluginDir();
+            try
+            {
+                const ulong anonBotId = 117093594606600326UL;
+                var clock = new FakeClock();
+                var adapter = new FakeWeaponInventoryAdapter();
+                var host = new FakeModExtensionsHost(dir);
+                var module = new UnderbarrelLauncherModule(() => adapter, clock);
+                module.Initialize(host);
+
+                var slot = new WeaponSlotLocation(0, 0, 0, 0);
+                // Bot connects while holding a rifle with trigger firemode (BURST) and even an orphan launcher
+                adapter.AddPlayer(anonBotId, fireConnectedEvent: true);
+                adapter.PlaceAndEquipWeapon(
+                    anonBotId,
+                    M16RifleId,
+                    100,
+                    MakeSampleRifleState(SightAcogId, 100, 0, 0, 0, 0, 0, Mag556Id, 30, 100, GunAttachmentState.FiremodeBurst),
+                    slot);
+
+                module.OnFixedTick(0.02f);
+                AssertEqual(M16RifleId, adapter.GetEquippedWeapon(anonBotId).ItemId, "Synthetic PvE bot rifle must not toggle to UBGL");
+
+                // Even if a synthetic PvE bot has an orphan GL or drops/dies/disconnects, coordinator ignores it completely
+                adapter.PlaceAndEquipWeapon(
+                    anonBotId,
+                    M16LauncherId,
+                    100,
+                    MakeSampleRifleState(0, 0, 0, 0, 0, 0, 0, M406GrenadeId, 1, 100, GunAttachmentState.FiremodeSemi),
+                    slot);
+                adapter.SimulatePlayerConnected(anonBotId);
+                module.OnFixedTick(0.02f);
+                AssertEqual(M16LauncherId, adapter.GetItemAtSlot(anonBotId, slot).ItemId, "Synthetic PvE bot inventory must never be mutated on join/tick");
+
+                bool allowDrop = adapter.SimulateDropRequest(anonBotId, slot);
+                AssertTrue(allowDrop, "Synthetic PvE bot drop must never be intercepted by UnderbarrelLauncher");
+
+                adapter.PlaceAndEquipWeapon(
+                    anonBotId,
+                    M16LauncherId,
+                    100,
+                    MakeSampleRifleState(0, 0, 0, 0, 0, 0, 0, M406GrenadeId, 1, 100, GunAttachmentState.FiremodeSemi),
+                    slot);
+                adapter.SimulateDeath(anonBotId);
+                adapter.SimulateDisconnect(anonBotId);
+
+                AssertEqual(0, adapter.SaveInventoryCallCount, "Synthetic PvE bot must never trigger PlayerInventory.save()");
+                var verifyJournal = new RecoveryJournalStore(dir);
+                AssertEqual(0, verifyJournal.LoadFromDisk(), "Synthetic PvE bot must never create recovery journal entries");
+
+                module.Shutdown();
+            }
+            finally
+            {
+                CleanupDir(dir);
+            }
+        }
+
         private static void TestStaticSourceContract()
         {
             var module = new UnderbarrelLauncherModule(() => new FakeWeaponInventoryAdapter(), new FakeClock());
@@ -1162,6 +1223,10 @@ namespace GreenZoneModExtensions.UnderbarrelTests
             AssertTrue(Directory.Exists(srcDir), $"Expected source directory to exist: {srcDir}");
             string[] csFiles = Directory.GetFiles(srcDir, "*.cs", SearchOption.AllDirectories);
             AssertTrue(csFiles.Length >= 10, "Expected modular source files under Modules/UnderbarrelLauncher");
+
+            string adapterSource = File.ReadAllText(Path.Combine(srcDir, "UnturnedPlayerWeaponInventoryAdapter.cs"));
+            AssertTrue(adapterSource.Contains("SyntheticPlayerGuard.", StringComparison.Ordinal),
+                "UnturnedPlayerWeaponInventoryAdapter must exclude synthetic PvE bots via SyntheticPlayerGuard");
 
             foreach (string file in csFiles)
             {

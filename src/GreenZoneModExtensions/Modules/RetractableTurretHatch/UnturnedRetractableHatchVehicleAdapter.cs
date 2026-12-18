@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GreenZone.ModExtensions.Core;
 using SDG.NetTransport;
 using SDG.Unturned;
 using Steamworks;
@@ -79,8 +80,10 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
 
             var sourcePassenger = vehicle.passengers[fromSeatIndex];
             var targetPassenger = vehicle.passengers[toSeatIndex];
-            var player = sourcePassenger?.player?.player;
-            if (player == null || targetPassenger == null || targetPassenger.player != null)
+            if (sourcePassenger?.player == null ||
+                !SyntheticPlayerGuard.TryResolveRealPlayer(sourcePassenger.player, out _, out var player) ||
+                targetPassenger == null ||
+                targetPassenger.player != null)
             {
                 return false;
             }
@@ -137,7 +140,7 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
         /// <inheritdoc />
         public bool TryForceRemovePlayer(uint vehicleInstanceId, ulong playerId)
         {
-            if (vehicleInstanceId == 0 || playerId == 0UL)
+            if (vehicleInstanceId == 0 || SyntheticPlayerGuard.ShouldExclude(playerId))
             {
                 return false;
             }
@@ -166,8 +169,7 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
                 return;
             }
 
-            var steamPlayer = PlayerTool.getSteamPlayer(new CSteamID(playerId));
-            if (steamPlayer == null)
+            if (!SyntheticPlayerGuard.TryFindRealSteamPlayer(playerId, out var steamPlayer))
             {
                 return;
             }
@@ -194,9 +196,10 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
             for (var i = 0; i < vehicle.passengers.Length; i++)
             {
                 var passenger = vehicle.passengers[i];
-                if (passenger?.player != null && !ReferenceEquals(passenger.player.playerID, null))
+                if (passenger?.player != null &&
+                    SyntheticPlayerGuard.TryResolveRealPlayer(passenger.player, out var realSteamId, out _))
                 {
-                    occupants[i] = passenger.player.playerID.steamID.m_SteamID;
+                    occupants[i] = realSteamId;
                 }
             }
 

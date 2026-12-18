@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using GreenZone.PlayerSessions;
 
 namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 {
@@ -122,6 +123,11 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
             for (int i = 0; i < connected.Count; i++)
             {
                 ulong sid = connected[i];
+                if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(sid))
+                {
+                    continue;
+                }
+
                 bool refunded = RefundAllCachedChambersForPlayer(sid, allowDropIfFull: true);
                 bool cleaned = CleanupOrphanLaunchers(sid, allowDropGrenadeIfFull: true);
                 if (refunded || cleaned)
@@ -230,7 +236,7 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void EvaluatePlayer(ulong steamId)
         {
-            if (_internalMutationPlayers.Contains(steamId))
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(steamId) || _internalMutationPlayers.Contains(steamId))
             {
                 return;
             }
@@ -542,7 +548,7 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void OnPlayerConnected(ulong steamId)
         {
-            if (!_config.Enabled)
+            if (!_config.Enabled || !SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(steamId))
             {
                 return;
             }
@@ -552,6 +558,11 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void RecoverPlayerOnJoin(ulong steamId)
         {
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(steamId))
+            {
+                return;
+            }
+
             if (_journal.TryGet(steamId, out RecoveryJournalEntry entry))
             {
                 InventoryItemSnapshot liveLauncher = _adapter.GetItemAtSlot(steamId, entry.GetSlot());
@@ -621,6 +632,11 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void OnPlayerDisconnected(ulong steamId)
         {
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(steamId))
+            {
+                return;
+            }
+
             bool reverted = RevertActiveSession(
                 steamId,
                 RevertTrigger.PlayerDisconnected,
@@ -658,6 +674,11 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void OnPlayerPreDeath(ulong steamId)
         {
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(steamId))
+            {
+                return;
+            }
+
             RevertActiveSession(
                 steamId,
                 RevertTrigger.PlayerPreDeath,
@@ -671,6 +692,11 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void OnPlayerDied(ulong steamId)
         {
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(steamId))
+            {
+                return;
+            }
+
             // Secondary safety guard in case OnPreDeath did not catch an edge state (e.g., Lose_Weapons=false).
             RevertActiveSession(
                 steamId,
@@ -685,7 +711,9 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void OnDequipRequested(ulong steamId, ref bool shouldAllow)
         {
-            if (_internalMutationPlayers.Contains(steamId) || !_activeSessions.ContainsKey(steamId))
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(steamId) ||
+                _internalMutationPlayers.Contains(steamId) ||
+                !_activeSessions.ContainsKey(steamId))
             {
                 return;
             }
@@ -700,7 +728,7 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void OnUseableChanged(ulong steamId)
         {
-            if (_internalMutationPlayers.Contains(steamId))
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(steamId) || _internalMutationPlayers.Contains(steamId))
             {
                 return;
             }
@@ -724,7 +752,7 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void OnInventoryStateUpdated(ulong steamId)
         {
-            if (_internalMutationPlayers.Contains(steamId))
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(steamId) || _internalMutationPlayers.Contains(steamId))
             {
                 return;
             }
@@ -734,7 +762,7 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void OnDropItemRequested(ulong steamId, ushort itemId, ref bool shouldAllow)
         {
-            if (_internalMutationPlayers.Contains(steamId))
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(steamId) || _internalMutationPlayers.Contains(steamId))
             {
                 return;
             }
@@ -780,7 +808,7 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void OnInventoryItemRemoved(ulong steamId, byte page, ushort itemId, WeaponSlotLocation slot)
         {
-            if (_internalMutationPlayers.Contains(steamId))
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(steamId) || _internalMutationPlayers.Contains(steamId))
             {
                 return;
             }
@@ -815,7 +843,7 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void OnInventoryItemAdded(ulong steamId, byte page, ushort itemId, WeaponSlotLocation slot)
         {
-            if (_internalMutationPlayers.Contains(steamId))
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(steamId) || _internalMutationPlayers.Contains(steamId))
             {
                 return;
             }

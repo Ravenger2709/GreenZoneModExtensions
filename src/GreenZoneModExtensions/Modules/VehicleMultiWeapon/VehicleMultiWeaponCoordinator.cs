@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using GreenZone.ModExtensions.Contracts;
 using GreenZone.ModExtensions.Core;
+using GreenZone.PlayerSessions;
 
 namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 {
@@ -95,7 +96,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
             Guid vehicleGuid,
             byte seatIndex)
         {
-            if (playerId == 0 || vehicleInstanceId == 0)
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(playerId) || vehicleInstanceId == 0)
             {
                 return;
             }
@@ -151,7 +152,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         /// </summary>
         public void OnBeforePassengerLeaveOrSwap(ulong playerId)
         {
-            if (playerId == 0 || !activeSessions.TryGetValue(playerId, out var session))
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(playerId) || !activeSessions.TryGetValue(playerId, out var session))
             {
                 return;
             }
@@ -170,7 +171,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
             byte fromSeatIndex,
             byte toSeatIndex)
         {
-            if (playerId == 0 || vehicleInstanceId == 0)
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(playerId) || vehicleInstanceId == 0)
             {
                 return;
             }
@@ -214,7 +215,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         /// <summary>Handles player death by saving the last known active weapon state and detaching.</summary>
         public void OnPlayerDied(ulong playerId)
         {
-            if (playerId == 0 || !activeSessions.TryGetValue(playerId, out var session))
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(playerId) || !activeSessions.TryGetValue(playerId, out var session))
             {
                 return;
             }
@@ -226,7 +227,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         /// <summary>Handles player disconnect by saving the last known active weapon state and detaching.</summary>
         public void OnPlayerDisconnected(ulong playerId)
         {
-            if (playerId == 0 || !activeSessions.TryGetValue(playerId, out var session))
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(playerId) || !activeSessions.TryGetValue(playerId, out var session))
             {
                 return;
             }

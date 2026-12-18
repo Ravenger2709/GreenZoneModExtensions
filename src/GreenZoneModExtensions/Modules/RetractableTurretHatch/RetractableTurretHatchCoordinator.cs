@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GreenZone.ModExtensions.Contracts;
+using GreenZone.PlayerSessions;
 
 namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
 {
@@ -42,6 +43,11 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
         /// </summary>
         public bool OnEnterVehicleRequested(ulong playerId, uint vehicleInstanceId)
         {
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(playerId))
+            {
+                return true;
+            }
+
             var snapshot = adapter.GetVehicleSnapshot(vehicleInstanceId);
             if (snapshot == null)
             {
@@ -63,6 +69,11 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
         /// </summary>
         public bool OnEnterVehicleRequested(ulong playerId, uint vehicleInstanceId, byte predictedSeatIndex)
         {
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(playerId))
+            {
+                return true;
+            }
+
             var snapshot = adapter.GetVehicleSnapshot(vehicleInstanceId);
             if (snapshot == null)
             {
@@ -82,7 +93,7 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
             byte fromSeatIndex,
             byte toSeatIndex)
         {
-            if (fromSeatIndex == toSeatIndex)
+            if (fromSeatIndex == toSeatIndex || !SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(playerId))
             {
                 return true;
             }
@@ -358,6 +369,11 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
 
         private void HandlePassengerLandedInSeat(uint vehicleInstanceId, byte seatIndex, ulong playerId)
         {
+            if (playerId != 0UL && !SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(playerId))
+            {
+                return;
+            }
+
             if (vehicleInstanceId == 0 || !processingVehicles.Add(vehicleInstanceId))
             {
                 return;
@@ -429,7 +445,7 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
                 {
                     lastKnownRoofOpen[vehicleInstanceId] = true;
                     var driverId = snapshot.SeatOccupants.Count > 0 ? snapshot.SeatOccupants[0] : 0UL;
-                    var notifyTarget = driverId != 0UL ? driverId : gunnerId;
+                    var notifyTarget = SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(driverId) ? driverId : gunnerId;
                     SendNotification(notifyTarget, config.CabinFullReopenMessage);
                     host?.LogInfo(
                         moduleId,
@@ -514,8 +530,14 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
                 return false;
             }
 
-            playerId = snapshot.SeatOccupants[seatIndex];
-            return playerId != 0UL;
+            var candidate = snapshot.SeatOccupants[seatIndex];
+            if (!SyntheticPlayerFilterPolicy.IsIndividualSteamAccount(candidate))
+            {
+                return false;
+            }
+
+            playerId = candidate;
+            return true;
         }
 
         private void SendNotification(ulong playerId, string message)

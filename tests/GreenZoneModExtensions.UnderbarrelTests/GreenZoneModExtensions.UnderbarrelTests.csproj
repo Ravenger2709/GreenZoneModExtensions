@@ -10,6 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\src\GreenZoneModExtensions\Core\SyntheticPlayerFilterPolicy.cs"
+             Link="Production\Core\SyntheticPlayerFilterPolicy.cs" />
     <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\UnderbarrelWeaponPairConfig.cs"
              Link="Production\UnderbarrelWeaponPairConfig.cs" />
     <Compile Include="..\..\src\GreenZoneModExtensions\Modules\UnderbarrelLauncher\UnderbarrelLauncherConfig.cs"

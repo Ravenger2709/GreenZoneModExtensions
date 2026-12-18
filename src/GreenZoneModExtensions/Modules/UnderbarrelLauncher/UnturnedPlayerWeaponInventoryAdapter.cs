@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GreenZone.ModExtensions.Core;
 using SDG.Unturned;
 using Steamworks;
 using UnityEngine;
@@ -398,11 +399,12 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void HandleServerDisconnected(CSteamID steamID)
         {
-            ulong steamId = steamID.m_SteamID;
-            if (steamId == 0)
+            if (SyntheticPlayerGuard.ShouldExclude(steamID))
             {
                 return;
             }
+
+            ulong steamId = steamID.m_SteamID;
 
             // Provider.onServerDisconnected runs while the player object is still alive and in Provider.clients,
             // immediately after SaveManager.onServerDisconnected. Coordinator reverts *_gl -> *_rifle and flushes
@@ -424,6 +426,13 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
                 return;
             }
 
+            if (SyntheticPlayerGuard.ShouldExclude(sp))
+            {
+                _disconnectHandledPlayers.Remove(steamId);
+                UnbindPlayerHooks(steamId);
+                return;
+            }
+
             bool alreadyHandled = _disconnectHandledPlayers.Remove(steamId);
             try
             {
@@ -440,34 +449,31 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private void HandleUseableChangedGlobal(PlayerEquipment equipment)
         {
-            if (equipment == null || equipment.player == null || !IsRealPlayer(equipment.player))
+            if (equipment == null || !SyntheticPlayerGuard.TryResolveRealPlayer(equipment.player, out ulong steamId))
             {
                 return;
             }
 
-            ulong steamId = equipment.player.channel.owner.playerID.steamID.m_SteamID;
             UseableChanged?.Invoke(steamId);
         }
 
         private void HandlePreDeath(PlayerLife life)
         {
-            if (life == null || life.player == null || !IsRealPlayer(life.player))
+            if (life == null || !SyntheticPlayerGuard.TryResolveRealPlayer(life.player, out ulong steamId))
             {
                 return;
             }
 
-            ulong steamId = life.player.channel.owner.playerID.steamID.m_SteamID;
             PlayerPreDeath?.Invoke(steamId);
         }
 
         private void HandlePlayerDied(PlayerLife sender, EDeathCause cause, ELimb limb, CSteamID instigator)
         {
-            if (sender == null || sender.player == null || !IsRealPlayer(sender.player))
+            if (sender == null || !SyntheticPlayerGuard.TryResolveRealPlayer(sender.player, out ulong steamId))
             {
                 return;
             }
 
-            ulong steamId = sender.player.channel.owner.playerID.steamID.m_SteamID;
             PlayerDied?.Invoke(steamId);
         }
 
@@ -510,29 +516,14 @@ namespace GreenZone.ModExtensions.Modules.UnderbarrelLauncher
 
         private static Player FindRealPlayer(ulong steamId)
         {
-            if (steamId == 0)
-            {
-                return null;
-            }
-
-            Player player = PlayerTool.getPlayer(new CSteamID(steamId));
-            return IsRealPlayer(player) ? player : null;
+            return SyntheticPlayerGuard.TryFindRealPlayer(steamId, out Player player) ? player : null;
         }
 
         private static bool IsRealOnlinePlayer(SteamPlayer sp)
         {
             return sp != null &&
-                   sp.player != null &&
-                   !ReferenceEquals(sp.playerID, null) &&
-                   sp.playerID.steamID.m_SteamID != 0 &&
-                   sp.transportConnection != null;
-        }
-
-        private static bool IsRealPlayer(Player player)
-        {
-            return player != null &&
-                   player.channel != null &&
-                   IsRealOnlinePlayer(player.channel.owner);
+                   sp.transportConnection != null &&
+                   SyntheticPlayerGuard.TryResolveRealPlayer(sp, out _, out _);
         }
 
         private sealed class PlayerHookBinding

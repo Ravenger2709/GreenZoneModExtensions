@@ -14,6 +14,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\src\GreenZoneModExtensions\Core\SyntheticPlayerFilterPolicy.cs"
+             Link="Production\Core\SyntheticPlayerFilterPolicy.cs" />
     <Compile Include="..\..\src\GreenZoneModExtensions\Contracts\IModFeatureModule.cs"
              Link="Production\Contracts\IModFeatureModule.cs" />
     <Compile Include="..\..\src\GreenZoneModExtensions\Contracts\IModExtensionsHost.cs"

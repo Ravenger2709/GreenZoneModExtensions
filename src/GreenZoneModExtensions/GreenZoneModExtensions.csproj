@@ -7,10 +7,10 @@
     <Deterministic>true</Deterministic>
     <AssemblyName>GreenZoneModExtensions</AssemblyName>
     <RootNamespace>GreenZone.ModExtensions</RootNamespace>
-    <Version>2026.12.16.4</Version>
-    <AssemblyVersion>2026.12.16.4</AssemblyVersion>
-    <FileVersion>2026.12.16.4</FileVersion>
-    <InformationalVersion>GZME-20261216.004-heli-rocket-rotor-safety</InformationalVersion>
+    <Version>2026.12.18.5</Version>
+    <AssemblyVersion>2026.12.18.5</AssemblyVersion>
+    <FileVersion>2026.12.18.5</FileVersion>
+    <InformationalVersion>GZME-20261218.005-pvebots-synthetic-player-filter</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
 

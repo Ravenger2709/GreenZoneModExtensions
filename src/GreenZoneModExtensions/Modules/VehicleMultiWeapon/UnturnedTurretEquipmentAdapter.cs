@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using GreenZone.ModExtensions.Core;
 using SDG.Unturned;
 using Steamworks;
 
@@ -23,8 +24,8 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
             uint expectedVehicleInstanceId,
             byte expectedSeatIndex)
         {
-            var player = PlayerTool.getPlayer(new CSteamID(playerId));
-            if (player == null || player.life == null || player.movement == null || player.equipment == null)
+            if (!SyntheticPlayerGuard.TryFindRealPlayer(playerId, out var player) ||
+                player.life == null || player.movement == null || player.equipment == null)
             {
                 return TurretEquipmentSnapshot.Invalid;
             }
@@ -133,8 +134,8 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                 return false;
             }
 
-            var player = PlayerTool.getPlayer(new CSteamID(playerId));
-            if (player == null || player.equipment == null || !player.equipment.isTurret ||
+            if (!SyntheticPlayerGuard.TryFindRealPlayer(playerId, out var player) ||
+                player.equipment == null || !player.equipment.isTurret ||
                 player.life == null || player.life.isDead)
             {
                 return false;
@@ -146,8 +147,8 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
         public void SendUpdateState(ulong playerId)
         {
-            var player = PlayerTool.getPlayer(new CSteamID(playerId));
-            if (player != null && player.equipment != null && player.equipment.isTurret)
+            if (SyntheticPlayerGuard.TryFindRealPlayer(playerId, out var player) &&
+                player.equipment != null && player.equipment.isTurret)
             {
                 player.equipment.sendUpdateState();
             }
@@ -195,16 +196,13 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                 for (byte seat = 0; seat < vehicle.passengers.Length; seat++)
                 {
                     var passenger = vehicle.passengers[seat];
-                    if (passenger == null || passenger.turret == null ||
-                        passenger.player == null || ReferenceEquals(passenger.player.playerID, null) ||
-                        passenger.player.player == null ||
-                        passenger.player.player.life == null || passenger.player.player.life.isDead)
+                    if (passenger == null || passenger.turret == null || passenger.player == null)
                     {
                         continue;
                     }
 
-                    var steamId = passenger.player.playerID.steamID.m_SteamID;
-                    if (steamId == 0)
+                    if (!SyntheticPlayerGuard.TryResolveRealPlayer(passenger.player, out var steamId, out var player) ||
+                        player.life == null || player.life.isDead)
                     {
                         continue;
                     }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GreenZone.ModExtensions.Contracts;
+using GreenZone.ModExtensions.Core;
 using SDG.Unturned;
 
 namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
@@ -141,12 +142,12 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
                 return;
             }
 
-            EnsureVehicleSirenSubscription(vehicle);
-
             if (!TryGetPlayerSteamId(player, out var playerId))
             {
                 return;
             }
+
+            EnsureVehicleSirenSubscription(vehicle);
 
             if (!vehicle.tryAddPlayer(out var predictedSeat, player))
             {
@@ -171,12 +172,12 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
                 return;
             }
 
-            EnsureVehicleSirenSubscription(vehicle);
-
             if (!TryGetPlayerSteamId(player, out var playerId))
             {
                 return;
             }
+
+            EnsureVehicleSirenSubscription(vehicle);
 
             if (!coordinator.OnSwapSeatRequested(playerId, vehicle.instanceID, fromSeatIndex, toSeatIndex))
             {
@@ -192,10 +193,13 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
                 return;
             }
 
-            EnsureVehicleSirenSubscription(vehicle);
-
             var passenger = vehicle.passengers[seatIndex];
-            var playerId = TryGetPlayerSteamId(passenger?.player?.player, out var resolved) ? resolved : 0UL;
+            if (!TryGetPlayerSteamId(passenger?.player?.player, out var playerId))
+            {
+                return;
+            }
+
+            EnsureVehicleSirenSubscription(vehicle);
             coordinator.OnPassengerAdded(vehicle.instanceID, (byte)seatIndex, playerId);
         }
 
@@ -208,10 +212,13 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
                 return;
             }
 
-            EnsureVehicleSirenSubscription(vehicle);
-
             var passenger = vehicle.passengers[toSeatIndex];
-            var playerId = TryGetPlayerSteamId(passenger?.player?.player, out var resolved) ? resolved : 0UL;
+            if (!TryGetPlayerSteamId(passenger?.player?.player, out var playerId))
+            {
+                return;
+            }
+
+            EnsureVehicleSirenSubscription(vehicle);
             coordinator.OnPassengerChangedSeats(
                 vehicle.instanceID,
                 (byte)fromSeatIndex,
@@ -226,8 +233,13 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
                 return;
             }
 
+            if (player != null && SyntheticPlayerGuard.ShouldExclude(player))
+            {
+                return;
+            }
+
             coordinator.OnPassengerRemoved(vehicle.instanceID);
-            if (!vehicle.anySeatsOccupied)
+            if (!HasAnyRealOccupant(vehicle))
             {
                 RemoveVehicleSirenSubscription(vehicle.instanceID);
             }
@@ -286,7 +298,7 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
                 {
                     var vehicle = vehicles[i];
                     if (vehicle == null || vehicle.asset == null || vehicle.isExploded ||
-                        vehicle.IsPendingDestroy || vehicle.instanceID == 0 || !vehicle.anySeatsOccupied)
+                        vehicle.IsPendingDestroy || vehicle.instanceID == 0 || !HasAnyRealOccupant(vehicle))
                     {
                         continue;
                     }
@@ -383,17 +395,29 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
             sirenSubscriptions.Clear();
         }
 
-        private static bool TryGetPlayerSteamId(Player player, out ulong steamId)
+        private static bool HasAnyRealOccupant(InteractableVehicle vehicle)
         {
-            steamId = 0UL;
-            if (player == null || player.channel == null || player.channel.owner == null ||
-                ReferenceEquals(player.channel.owner.playerID, null))
+            if (vehicle == null || vehicle.passengers == null)
             {
                 return false;
             }
 
-            steamId = player.channel.owner.playerID.steamID.m_SteamID;
-            return steamId != 0UL;
+            for (var i = 0; i < vehicle.passengers.Length; i++)
+            {
+                var passenger = vehicle.passengers[i];
+                if (passenger?.player != null &&
+                    SyntheticPlayerGuard.TryResolveRealPlayer(passenger.player, out _, out _))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool TryGetPlayerSteamId(Player player, out ulong steamId)
+        {
+            return SyntheticPlayerGuard.TryResolveRealPlayer(player, out steamId);
         }
 
         private sealed class VehicleSirenSubscription

@@ -37,7 +37,11 @@ A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock
 - **Closed-Hatch Gunner Guard:** Automatically blocks players from entering or seat-swapping into the gunner turret seat while the roof hatch is closed.
 - **Safe Retract Relocation:** When the driver retracts the hatch, an active gunner is seamlessly relocated to an available cabin seat (or safely exited if the cabin is full).
 
-### 4. Easy Mod Integration (Plug in your own mods!)
+### 4. PvE AI Bot Server Compatibility (`SyntheticPlayerGuard`)
+- Automatically detects and excludes server-simulated AI players (such as `UnturnedPvEBots` using anonymous `k_EAccountTypeAnonUser` SteamIDs or loopback port-0 transports) across all three modules (`VehicleMultiWeapon`, `UnderbarrelLauncher`, and `RetractableTurretHatch`).
+- Zero per-bot components, zero bot inventory/seat interference, and zero persistence pollution on high-bot-count PvE servers.
+
+### 5. Easy Mod Integration (Plug in your own mods!)
 - `Modules/VehicleMultiWeapon.json`, `Modules/UnderbarrelLauncher.json`, and `Modules/RetractableTurretHatch.json` are generated automatically on first boot.
 - Add any custom vehicle turret profile, retractable hatch rule, or rifle/UBGL pair by ID + GUID — no C# recompilation required!
 - Mods remain **backwards-compatible** without this plugin: vehicles still fire their primary turret (and Armored SUV hatch still opens/closes natively on Left Ctrl), and rifles still work as normal assault rifles.

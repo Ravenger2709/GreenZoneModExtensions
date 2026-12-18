@@ -1,5 +1,6 @@
 using System;
 using GreenZone.ModExtensions.Contracts;
+using GreenZone.ModExtensions.Core;
 using GreenZone.VehicleState.Contracts;
 using SDG.NetTransport;
 using SDG.Unturned;
@@ -231,6 +232,11 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                 return;
             }
 
+            if (player != null && SyntheticPlayerGuard.ShouldExclude(player))
+            {
+                return;
+            }
+
             var playerId = TryGetPlayerSteamId(player, out var resolvedId) ? resolvedId : 0UL;
             coordinator.OnPassengerRemoved(playerId, vehicle.instanceID, (byte)seatIndex);
         }
@@ -299,7 +305,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
         private void OnServerDisconnected(CSteamID steamID)
         {
-            if (coordinator != null && steamID != CSteamID.Nil)
+            if (coordinator != null && !SyntheticPlayerGuard.ShouldExclude(steamID))
             {
                 coordinator.OnPlayerDisconnected(steamID.m_SteamID);
             }
@@ -309,7 +315,8 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         {
             // Unturned sets Rocket.ignoreTransform = player.transform (NOT vehicle.transform), so pitched/diving
             // helicopters can self-detonate their own rockets against protruding nose/cabin colliders.
-            if (sender == null || projectile == null || sender.player == null || sender.player.movement == null)
+            if (sender == null || projectile == null || sender.player == null || sender.player.movement == null ||
+                SyntheticPlayerGuard.ShouldExclude(sender.player))
             {
                 return;
             }
@@ -482,15 +489,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
         private static bool TryGetPlayerSteamId(Player player, out ulong steamId)
         {
-            steamId = 0UL;
-            if (player == null || player.channel == null || player.channel.owner == null ||
-                ReferenceEquals(player.channel.owner.playerID, null))
-            {
-                return false;
-            }
-
-            steamId = player.channel.owner.playerID.steamID.m_SteamID;
-            return steamId != 0UL;
+            return SyntheticPlayerGuard.TryResolveRealPlayer(player, out steamId);
         }
     }
 }
