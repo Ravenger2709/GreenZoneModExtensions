@@ -2,9 +2,9 @@
 
 ![GreenZone: Combined Arms](docs/media/cover_preview.jpg)
 
-A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock advanced multi-weapon vehicle turrets, multi-tube smoke salvos, and underbarrel grenade launchers (UBGL) for modded content — while keeping mods **100% playable standalone** without the plugin installed.
+A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock advanced multi-weapon vehicle turrets, multi-tube smoke salvos, retractable roof turret hatches, and underbarrel grenade launchers (UBGL) for modded content — while keeping mods **100% playable standalone** without the plugin installed.
 
-> **Companion Steam Workshop Mod:** [**GreenZone: Combined Arms**](https://steamcommunity.com/sharedfiles/filedetails/?id=3857648737) (Workshop ID `3857648737`) (Mi-24V/P Hind, BMP-3 IFV, BRDM-2, GAZ-39371 Vodnik, M16A3+M203, AK-74+GP-25)
+> **Companion Steam Workshop Mod:** [**GreenZone: Combined Arms**](https://steamcommunity.com/sharedfiles/filedetails/?id=3857648737) (Workshop ID `3857648737`) (Mi-24V/P Hind, BMP-3 IFV, Armored SUV M134D, BRDM-2, GAZ-39371 Vodnik, M16A3+M203, AK-74+GP-25)
 >
 > **Try It Live (PvE AI bots server):** `178.168.208.14:43000`
 
@@ -31,14 +31,24 @@ A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock
 - Preserves rifle magazine, barrel, tactical, grip, sight, and firemode state across every toggle.
 - Atomic crash-recovery journal automatically reverts active GL mode on drop, storage move, death, disconnect, or server restart.
 
-### 3. Easy Mod Integration (Plug in your own mods!)
-- Both `Modules/VehicleMultiWeapon.json` and `Modules/UnderbarrelLauncher.json` are generated automatically on first boot.
-- Add any custom vehicle turret profile or rifle/UBGL pair by ID + GUID — no C# recompilation required!
-- Mods remain **backwards-compatible** without this plugin: vehicles still fire their primary turret, and rifles still work as normal assault rifles.
+### 3. Retractable Roof Turret Hatch Guard (`Left Ctrl` / Sirens)
+- Coordinates retractable roof turret hatches (`RetractableTurretHatch` module) using native Unturned vehicle events:
+  - **Armored SUV (M134D)** (`47712`) — Driver toggles the split clamshell armored roof hatch and 3-stage vertical M134D lift via **Left Ctrl**.
+- **Closed-Hatch Gunner Guard:** Automatically blocks players from entering or seat-swapping into the gunner turret seat while the roof hatch is closed.
+- **Safe Retract Relocation:** When the driver retracts the hatch, an active gunner is seamlessly relocated to an available cabin seat (or safely exited if the cabin is full).
+
+### 4. Easy Mod Integration (Plug in your own mods!)
+- `Modules/VehicleMultiWeapon.json`, `Modules/UnderbarrelLauncher.json`, and `Modules/RetractableTurretHatch.json` are generated automatically on first boot.
+- Add any custom vehicle turret profile, retractable hatch rule, or rifle/UBGL pair by ID + GUID — no C# recompilation required!
+- Mods remain **backwards-compatible** without this plugin: vehicles still fire their primary turret (and Armored SUV hatch still opens/closes natively on Left Ctrl), and rifles still work as normal assault rifles.
 
 ---
 
 ## Showcase & Gameplay Preview
+
+![Armored SUV M134D Showcase](docs/media/card_09_armored_suv.jpg)
+
+![Armored SUV Retractable Hatch Deploy](docs/media/armored_suv_hatch_deploy.gif)
 
 ![BMP-3 IFV Showcase](docs/media/card_08_bmp3.jpg)
 
@@ -67,6 +77,7 @@ A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock
    - `Rocket/Plugins/GreenZoneModExtensions/GreenZoneModExtensions.configuration.xml`
    - `Rocket/Plugins/GreenZoneModExtensions/Modules/VehicleMultiWeapon.json`
    - `Rocket/Plugins/GreenZoneModExtensions/Modules/UnderbarrelLauncher.json`
+   - `Rocket/Plugins/GreenZoneModExtensions/Modules/RetractableTurretHatch.json`
 
 ### Admin Commands
 - `/gzmodext status` — Show loaded modules and active session counts.

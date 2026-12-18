@@ -38,5 +38,17 @@
              Link="Production\Modules\VehicleMultiWeapon\ITurretEquipmentAdapter.cs" />
     <Compile Include="..\..\src\GreenZoneModExtensions\Modules\VehicleMultiWeapon\VehicleMultiWeaponCoordinator.cs"
              Link="Production\Modules\VehicleMultiWeapon\VehicleMultiWeaponCoordinator.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\RetractableTurretHatch\RetractableTurretHatchRule.cs"
+             Link="Production\Modules\RetractableTurretHatch\RetractableTurretHatchRule.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\RetractableTurretHatch\RetractableTurretHatchConfig.cs"
+             Link="Production\Modules\RetractableTurretHatch\RetractableTurretHatchConfig.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\RetractableTurretHatch\RetractableTurretHatchJsonCodec.cs"
+             Link="Production\Modules\RetractableTurretHatch\RetractableTurretHatchJsonCodec.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\RetractableTurretHatch\RetractableTurretHatchConfigStore.cs"
+             Link="Production\Modules\RetractableTurretHatch\RetractableTurretHatchConfigStore.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\RetractableTurretHatch\IRetractableHatchVehicleAdapter.cs"
+             Link="Production\Modules\RetractableTurretHatch\IRetractableHatchVehicleAdapter.cs" />
+    <Compile Include="..\..\src\GreenZoneModExtensions\Modules\RetractableTurretHatch\RetractableTurretHatchCoordinator.cs"
+             Link="Production\Modules\RetractableTurretHatch\RetractableTurretHatchCoordinator.cs" />
   </ItemGroup>
 </Project>

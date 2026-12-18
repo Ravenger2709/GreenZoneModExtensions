@@ -8,5 +8,6 @@ VehicleMultiWeaponCoordinatorTests.RunAll();
 VehicleStateExtensionTests.RunAll();
 Mi24VAtgmSwitchTests.RunAll();
 Bmp3MultiWeaponTests.RunAll();
+RetractableTurretHatchTests.RunAll();
 
 Console.WriteLine($"PASS GreenZoneModExtensions.Tests ({AssertEx.CheckCount} checks)");

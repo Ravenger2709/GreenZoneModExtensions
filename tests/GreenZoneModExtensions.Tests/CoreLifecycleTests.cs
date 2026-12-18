@@ -25,20 +25,31 @@ namespace GreenZone.ModExtensions.Tests
 
             AssertEx.Require(cfg.EnableVehicleMultiWeapon, "EnableVehicleMultiWeapon must default to true");
             AssertEx.Require(cfg.EnableUnderbarrelLauncher, "EnableUnderbarrelLauncher must default to true");
+            AssertEx.Require(cfg.EnableRetractableTurretHatch, "EnableRetractableTurretHatch must default to true");
             AssertEx.Require(!cfg.DebugLogging, "DebugLogging must default to false");
             AssertEx.Equal(0, cfg.DisabledModules.Count, "DisabledModules must default to empty");
             AssertEx.Require(cfg.IsModuleEnabled("vehicle-multi-weapon"), "vehicle-multi-weapon enabled by default");
             AssertEx.Require(cfg.IsModuleEnabled("underbarrel-launcher"), "underbarrel-launcher enabled by default");
+            AssertEx.Require(cfg.IsModuleEnabled("retractable-turret-hatch"), "retractable-turret-hatch enabled by default");
             AssertEx.Require(!cfg.IsModuleEnabled("  "), "blank moduleId must not be enabled");
+
+            var upgradedXmlCfg = new GreenZoneModExtensionsConfiguration();
+            AssertEx.Require(
+                upgradedXmlCfg.EnableRetractableTurretHatch,
+                "EnableRetractableTurretHatch must default to true on fresh ctor for backward-compatible XML upgrades");
 
             cfg.EnableVehicleMultiWeapon = false;
             AssertEx.Require(!cfg.IsModuleEnabled("vehicle-multi-weapon"), "explicit false flag must disable vehicle-multi-weapon");
+            cfg.EnableRetractableTurretHatch = false;
+            AssertEx.Require(!cfg.IsModuleEnabled("retractable-turret-hatch"), "explicit false flag must disable retractable-turret-hatch");
 
             cfg.EnableVehicleMultiWeapon = true;
-            cfg.DisabledModules = new List<string> { "  Vehicle-Multi-Weapon ", "", null, "vehicle-multi-weapon" };
+            cfg.EnableRetractableTurretHatch = true;
+            cfg.DisabledModules = new List<string> { "  Vehicle-Multi-Weapon ", "", null, "vehicle-multi-weapon", "Retractable-Turret-Hatch" };
             cfg.Normalize();
-            AssertEx.Equal(1, cfg.DisabledModules.Count, "Normalize must trim and deduplicate DisabledModules");
+            AssertEx.Equal(2, cfg.DisabledModules.Count, "Normalize must trim and deduplicate DisabledModules");
             AssertEx.Require(!cfg.IsModuleEnabled("vehicle-multi-weapon"), "DisabledModules must disable matching module case-insensitively");
+            AssertEx.Require(!cfg.IsModuleEnabled("retractable-turret-hatch"), "DisabledModules must disable retractable-turret-hatch case-insensitively");
             AssertEx.Require(cfg.IsModuleEnabled("underbarrel-launcher"), "other modules must remain enabled");
         }
 

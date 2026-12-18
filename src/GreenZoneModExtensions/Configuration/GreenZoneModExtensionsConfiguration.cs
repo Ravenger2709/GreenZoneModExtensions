@@ -18,6 +18,9 @@ namespace GreenZone.ModExtensions.Configuration
         /// <summary>Enables or disables the <c>underbarrel-launcher</c> module once registered.</summary>
         public bool EnableUnderbarrelLauncher { get; set; }
 
+        /// <summary>Enables or disables the <c>retractable-turret-hatch</c> module.</summary>
+        public bool EnableRetractableTurretHatch { get; set; } = true;
+
         /// <summary>Optional list of module IDs explicitly disabled by the server operator.</summary>
         [XmlArray("DisabledModules")]
         [XmlArrayItem("ModuleId")]
@@ -31,6 +34,7 @@ namespace GreenZone.ModExtensions.Configuration
         {
             EnableVehicleMultiWeapon = true;
             EnableUnderbarrelLauncher = true;
+            EnableRetractableTurretHatch = true;
             DisabledModules = new List<string>();
             DebugLogging = false;
         }
@@ -77,6 +81,12 @@ namespace GreenZone.ModExtensions.Configuration
 
             if (string.Equals(normalizedId, "underbarrel-launcher", StringComparison.OrdinalIgnoreCase) &&
                 !EnableUnderbarrelLauncher)
+            {
+                return false;
+            }
+
+            if (string.Equals(normalizedId, "retractable-turret-hatch", StringComparison.OrdinalIgnoreCase) &&
+                !EnableRetractableTurretHatch)
             {
                 return false;
             }

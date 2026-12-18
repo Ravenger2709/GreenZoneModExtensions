@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using GreenZone.ModExtensions.Configuration;
 using GreenZone.ModExtensions.Contracts;
+using GreenZone.ModExtensions.Modules.RetractableTurretHatch;
 using GreenZone.ModExtensions.Modules.UnderbarrelLauncher;
 using GreenZone.ModExtensions.Modules.VehicleMultiWeapon;
 
@@ -27,6 +28,8 @@ namespace GreenZone.ModExtensions.Core
                     effectiveConfig.IsModuleEnabled(VehicleMultiWeaponModule.DefaultModuleId)),
                 new UnderbarrelLauncherModule(
                     effectiveConfig.IsModuleEnabled(UnderbarrelLauncherModule.Id)),
+                new RetractableTurretHatchModule(
+                    effectiveConfig.IsModuleEnabled(RetractableTurretHatchModule.DefaultModuleId)),
             };
 
             return modules;
