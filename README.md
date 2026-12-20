@@ -4,7 +4,7 @@
 
 A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock advanced multi-weapon vehicle turrets, multi-tube smoke salvos, retractable roof turret hatches, and underbarrel grenade launchers (UBGL) for modded content — while keeping mods **100% playable standalone** without the plugin installed.
 
-> **Companion Steam Workshop Mod:** [**GreenZone: Combined Arms**](https://steamcommunity.com/sharedfiles/filedetails/?id=3857648737) (Workshop ID `3857648737`) (BTR-90 Rostok, BTR-60PB, BMP-3 IFV, Mi-24V/P Hind, Armored SUV M134D, BRDM-2 & 9P148 Konkurs, GAZ-39371 Vodnik, M16A3+M203, AK-74+GP-25)
+> **Companion Steam Workshop Mod:** [**GreenZone: Combined Arms**](https://steamcommunity.com/sharedfiles/filedetails/?id=3857648737) (Workshop ID `3857648737`) — 17 military vehicles (T-90, T-72, T-55, T-34-85, BMP-3, BTR-90, BTR-60PB, BRDM-2 family, GAZ-39371 Vodnik family, Armored SUV M134D, Mi-24V/P Hind) + M16A3+M203 & AK-74+GP-25 UBGL rifles.
 >
 > **Try It Live (PvE AI bots server):** `178.168.208.14:43000`
 
@@ -12,14 +12,18 @@ A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock
 
 ## Key Features
 
-### 1. Vehicle Multi-Weapon Switching (`V` key) & 902V Tucha Smoke Salvo
-- Toggle coax machine guns, autocannons, gun-launchers, rocket pods, and ATGMs on any configured vehicle turret seat (`VehicleMultiWeapon` module).
+### 1. Vehicle Multi-Weapon Switching (`V` key) & 902V / 902B Tucha Smoke Salvo
+- Toggle coax machine guns, autocannons, tank cannons, gun-launched ATGMs, rocket pods, and smoke dispensers on any configured vehicle turret seat (`VehicleMultiWeapon` module).
 - Each weapon keeps its own independent magazine, ammo count, and attachments seamlessly when switching back and forth.
 - **Pre-configured out of the box for GreenZone: Combined Arms:**
-  - **BTR-90 Rostok** (`403`) — Gunner 4-way cycle: 30mm 2A42 (`15455`) ↔ 7.62mm Coaxial PKT (`49417`) ↔ 30mm AG-17 (`49418`) ↔ 9M113 Konkurs ATGM (`49419`), plus Commander 6-tube 902V Tucha (`24301`) volumetric smoke salvo
+  - **T-90 MBT** (`18995`) — Gunner: 125mm 2A46M-2 (`31016`) ↔ 9M119M Refleks GLATGM (`49429`) ↔ 7.62mm Coaxial PKT (`49430`); Commander: 12.7mm Kord 6P49 (`49431`) ↔ 902B Tucha 6-tube smoke (`49432`)
+  - **T-72 MBT** (`47716`) — Gunner: 125mm 2A46M (`49426`) ↔ 7.62mm Coaxial PKT (`49427`); Commander: 12.7mm NSVT (`49428`) ↔ 902B Tucha 6-tube smoke (`49432`)
+  - **T-55 MBT** (`47715`) — Gunner: 100mm D-10T2S (`49424`) ↔ 7.62mm Coaxial PKT (`49425`)
+  - **T-34-85 Medium Tank** (`47717`) — Gunner: 85mm ZiS-S-53 (`49422`) ↔ 7.62mm Coaxial DT (`49423`)
+  - **BTR-90 Rostok** (`403`) — Gunner 4-way cycle: 30mm 2A42 (`15455`) ↔ 7.62mm Coaxial PKT (`49417`) ↔ 30mm AG-17 (`49418`) ↔ 9M113 Konkurs ATGM (`49419`), plus Commander 902V Tucha (`24301`) smoke salvo
   - **BTR-60PB APC** (`402`) — 14.5mm KPVT (`12345`) ↔ 7.62mm Coaxial PKT (`49420`)
   - **GAZ-39371 Vodnik KPVT** (`47714`) — 14.5mm KPVT (`12345`) ↔ 7.62mm Coaxial PKT (`49420`)
-  - **BMP-3 IFV** (`18994`) — Gunner 4-way cycle: 100mm 2A70 (`20501`) ↔ 30mm 2A72 (`49412`) ↔ 9M117M1 Bastion ATGM (`49413`) ↔ 7.62mm Coaxial PKT (`49414`), plus Commander 6-tube 902V Tucha (`24301`) volumetric smoke salvo
+  - **BMP-3 IFV** (`18994`) — Gunner 4-way cycle: 100mm 2A70 (`20501`) ↔ 30mm 2A72 (`49412`) ↔ 9M117M1 Bastion ATGM (`49413`) ↔ 7.62mm Coaxial PKT (`49414`), plus Commander 902V Tucha (`24301`) smoke salvo
   - **BRDM-2** (`4401`) — 14.5mm KPVT (`12345`) ↔ 7.62mm Coaxial PKT (`49410`)
   - **GAZ-39371 Vodnik BPPU** (`401`) — 30mm 2A42 (`15455`) ↔ 7.62mm Coaxial PKT (`49411`)
   - **Mi-24V Hind** (`12004`) — Gunner: 12.7mm YakB-12.7 (`55823`) ↔ 9M114 Shturm-V ATGM (`55834`)
@@ -51,29 +55,36 @@ A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock
 
 ---
 
-## Showcase & Gameplay Preview
+## Fleet Showcase by Category
 
-![BTR-90 Rostok Showcase](docs/media/card_10_btr90.jpg)
+### 1. Armored Cars (Armored SUV & GAZ-39371 Vodnik Family)
+![Armored Cars](docs/media/01_cars.jpg)
 
-![BTR-60PB APC Showcase](docs/media/card_11_btr60.jpg)
+### 2. APCs (BTR-90, BTR-60PB, BRDM-2 & 9P148 Konkurs)
+![APCs](docs/media/02_apc.jpg)
 
-![BRDM-2 9P148 Konkurs Showcase](docs/media/card_12_brdm2_konkurs.jpg)
+### 3. Tracked Vehicles / IFVs (BMP-3)
+![Tracked IFVs](docs/media/03_tracked.jpg)
 
-![GAZ Vodnik KPVT Showcase](docs/media/card_13_vodnik_kpvt.jpg)
+### 4. Tanks (T-90, T-72, T-55 & T-34-85)
+![Tanks](docs/media/04_tanks.jpg)
 
-![Armored SUV M134D Showcase](docs/media/card_09_armored_suv.jpg)
+### 6. Helicopters (Mi-24V & Mi-24P Hind)
+![Helicopters](docs/media/06_helicopters.jpg)
 
+### 8. Weapons (M16A3+M203 & AK-74+GP-25)
+![Weapons](docs/media/08_weapons.jpg)
+
+### Gameplay Previews
 ![Armored SUV Retractable Hatch Deploy](docs/media/armored_suv_hatch_deploy.gif)
-
-![BMP-3 IFV Showcase](docs/media/card_08_bmp3.jpg)
 
 | Mi-24P GSh-30-2K Cockpit HUD | Mi-24P S-5M Rocket Salvo |
 | :---: | :---: |
 | ![Mi-24P Cockpit HUD](docs/media/mi24p_gsh30_cockpit.gif) | ![Mi-24P Rocket Salvo](docs/media/mi24p_s5_salvo.gif) |
 
-| BRDM-2 KShM Tunnel Rush | GAZ Vodnik BPPU Night Patrol |
+| AK-74 + GP-25 Koster | M16A3 + M203 |
 | :---: | :---: |
-| ![BRDM-2 Tunnel](docs/media/brdm2_tunnel_rush.gif) | ![Vodnik Night](docs/media/vodnik_night_patrol.gif) |
+| ![AK-74 GP-25](docs/media/ak74_gp25_1pp.gif) | ![M16A3 M203](docs/media/m16a3_m203_1pp.gif) |
 
 ---
 

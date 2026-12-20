@@ -21,8 +21,11 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         /// <summary>Canonical cross-plugin vehicle state extension identifier.</summary>
         public const string VehicleStateExtensionId = "gzme.vehicle-multi-weapon";
 
-        /// <summary>Canonical 902V Tucha 81mm smoke launcher turret item ID.</summary>
+        /// <summary>Canonical 902V Tucha 81mm smoke launcher turret item ID (APC/IFV).</summary>
         public const ushort TuchaSmokeLauncherItemId = 24301;
+
+        /// <summary>Canonical 902B Tucha 81mm V-switchable smoke launcher turret item ID (T-72/T-90 tanks).</summary>
+        public const ushort TankTuchaSmokeLauncherItemId = 49432;
 
         private static readonly ClientInstanceMethod<Vector3, Vector3, ushort, ushort> SendPlayProjectRpc =
             ClientInstanceMethod<Vector3, Vector3, ushort, ushort>.Get(typeof(UseableGun), "ReceivePlayProject");
@@ -364,7 +367,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
             // 902V "Tucha" 6-tube smoke mortar salvo: launch 5 extra fanned physical 3D6 grenades alongside
             // the primary shot so all 6 tubes fire simultaneously and every grenade spawns its own smoke cloud!
-            if (!isSpawningTuchaSalvo && sender.equippedGunAsset != null && sender.equippedGunAsset.id == TuchaSmokeLauncherItemId)
+            if (!isSpawningTuchaSalvo && sender.equippedGunAsset != null && VehicleMultiWeaponConfig.IsTuchaSmokeLauncher(sender.equippedGunAsset.id))
             {
                 SpawnTuchaExtraSalvoGrenades(sender, vehicle, projectile);
             }

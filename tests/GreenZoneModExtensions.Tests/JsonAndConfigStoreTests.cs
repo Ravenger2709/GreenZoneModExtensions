@@ -56,11 +56,11 @@ namespace GreenZone.ModExtensions.Tests
             var rawJson = File.ReadAllText(store.ConfigFilePath, Encoding.UTF8);
             using var doc = JsonDocument.Parse(rawJson);
             var jsonProfiles = doc.RootElement.GetProperty("profiles");
-            AssertEx.Equal(8, jsonProfiles.GetArrayLength(), "default JSON must contain exactly 8 GreenZone profiles");
+            AssertEx.Equal(14, jsonProfiles.GetArrayLength(), "default JSON must contain exactly 14 GreenZone profiles");
 
             // Reload from disk to prove deterministic lossless round-trip.
             var reloaded = store.LoadOrCreate(host);
-            AssertEx.Equal(8, reloaded.Profiles.Count, "reloaded default config must have 8 profiles");
+            AssertEx.Equal(14, reloaded.Profiles.Count, "reloaded default config must have 14 profiles");
 
             // 1. BRDM-2
             var brdm = reloaded.Profiles[0];
