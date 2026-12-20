@@ -56,11 +56,11 @@ namespace GreenZone.ModExtensions.Tests
             var rawJson = File.ReadAllText(store.ConfigFilePath, Encoding.UTF8);
             using var doc = JsonDocument.Parse(rawJson);
             var jsonProfiles = doc.RootElement.GetProperty("profiles");
-            AssertEx.Equal(5, jsonProfiles.GetArrayLength(), "default JSON must contain exactly 5 GreenZone profiles");
+            AssertEx.Equal(8, jsonProfiles.GetArrayLength(), "default JSON must contain exactly 8 GreenZone profiles");
 
             // Reload from disk to prove deterministic lossless round-trip.
             var reloaded = store.LoadOrCreate(host);
-            AssertEx.Equal(5, reloaded.Profiles.Count, "reloaded default config must have 5 profiles");
+            AssertEx.Equal(8, reloaded.Profiles.Count, "reloaded default config must have 8 profiles");
 
             // 1. BRDM-2
             var brdm = reloaded.Profiles[0];
@@ -136,6 +136,37 @@ namespace GreenZone.ModExtensions.Tests
             AssertEx.Equal("coax_pkt", bmp3.Weapons[3].SlotKey, "BMP-3 slot 3 key");
             AssertEx.Equal((ushort)49414, bmp3.Weapons[3].ItemId, "BMP-3 slot 3 Coax PKT ID");
             AssertEx.Equal((byte)2, bmp3.Weapons[3].DefaultFiremode, "BMP-3 slot 3 AUTO");
+
+            // 6. BTR-90 Gunner Seat 1 (4-way V-switch: 30mm 2A42 -> Coax PKT -> 30mm AG-17 -> 9M113 Konkurs ATGM)
+            var btr90 = reloaded.Profiles[5];
+            AssertEx.Equal("btr90_gunner", btr90.ProfileId, "BTR-90 profileId");
+            AssertEx.Equal((ushort)403, btr90.VehicleId, "BTR-90 vehicleId");
+            AssertEx.Equal(Guid.Parse("40540eef13174a238d878f42e276ce0c"), btr90.ParsedVehicleGuid, "BTR-90 vehicleGuid");
+            AssertEx.Equal(4, btr90.Weapons.Count, "BTR-90 4-slot weapon count");
+            AssertEx.Equal((ushort)15455, btr90.Weapons[0].ItemId, "BTR-90 slot 0 2A42");
+            AssertEx.Equal((ushort)49417, btr90.Weapons[1].ItemId, "BTR-90 slot 1 Coax PKT");
+            AssertEx.Equal((ushort)49418, btr90.Weapons[2].ItemId, "BTR-90 slot 2 AG-17");
+            AssertEx.Equal((ushort)49419, btr90.Weapons[3].ItemId, "BTR-90 slot 3 9M113 Konkurs");
+            AssertEx.Equal((byte)1, btr90.Weapons[3].DefaultFiremode, "BTR-90 slot 3 SEMI");
+
+            // 7. BTR-60PB Gunner Seat 1 (2-way V-switch: 14.5mm KPVT <-> Coax PKT)
+            var btr60 = reloaded.Profiles[6];
+            AssertEx.Equal("btr60_gunner", btr60.ProfileId, "BTR-60 profileId");
+            AssertEx.Equal((ushort)402, btr60.VehicleId, "BTR-60 vehicleId");
+            AssertEx.Equal(Guid.Parse("3ecf189daa334cfebc19963c8cf003f8"), btr60.ParsedVehicleGuid, "BTR-60 vehicleGuid");
+            AssertEx.Equal(2, btr60.Weapons.Count, "BTR-60 2-slot weapon count");
+            AssertEx.Equal((ushort)12345, btr60.Weapons[0].ItemId, "BTR-60 slot 0 KPVT");
+            AssertEx.Equal((ushort)49420, btr60.Weapons[1].ItemId, "BTR-60 slot 1 Coax PKT");
+
+            // 8. Vodnik KPVT Gunner Seat 1 (2-way V-switch: 14.5mm KPVT <-> Coax PKT)
+            var vodKpvt = reloaded.Profiles[7];
+            AssertEx.Equal("vodnik_kpvt_gunner", vodKpvt.ProfileId, "Vodnik KPVT profileId");
+            AssertEx.Equal((ushort)47714, vodKpvt.VehicleId, "Vodnik KPVT vehicleId");
+            AssertEx.Equal(Guid.Parse("7c39371e8f2a4b6d90a5e14c47714002"), vodKpvt.ParsedVehicleGuid, "Vodnik KPVT vehicleGuid");
+            AssertEx.Equal(2, vodKpvt.Weapons.Count, "Vodnik KPVT 2-slot weapon count");
+            AssertEx.Equal((ushort)12345, vodKpvt.Weapons[0].ItemId, "Vodnik KPVT slot 0 KPVT");
+            AssertEx.Equal((ushort)49420, vodKpvt.Weapons[1].ItemId, "Vodnik KPVT slot 1 Coax PKT");
+
             AssertEx.Equal(config.Profiles.Count, reloaded.Profiles.Count, "initial and reloaded count match");
         }
 

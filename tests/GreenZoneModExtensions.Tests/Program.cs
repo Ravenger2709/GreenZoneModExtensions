@@ -8,6 +8,7 @@ VehicleMultiWeaponCoordinatorTests.RunAll();
 VehicleStateExtensionTests.RunAll();
 Mi24VAtgmSwitchTests.RunAll();
 Bmp3MultiWeaponTests.RunAll();
+Btr90AndBtr60MultiWeaponTests.RunAll();
 RetractableTurretHatchTests.RunAll();
 SyntheticPlayerExclusionTests.RunAll();
 

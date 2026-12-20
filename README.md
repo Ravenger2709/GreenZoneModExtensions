@@ -4,7 +4,7 @@
 
 A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock advanced multi-weapon vehicle turrets, multi-tube smoke salvos, retractable roof turret hatches, and underbarrel grenade launchers (UBGL) for modded content — while keeping mods **100% playable standalone** without the plugin installed.
 
-> **Companion Steam Workshop Mod:** [**GreenZone: Combined Arms**](https://steamcommunity.com/sharedfiles/filedetails/?id=3857648737) (Workshop ID `3857648737`) (Mi-24V/P Hind, BMP-3 IFV, Armored SUV M134D, BRDM-2, GAZ-39371 Vodnik, M16A3+M203, AK-74+GP-25)
+> **Companion Steam Workshop Mod:** [**GreenZone: Combined Arms**](https://steamcommunity.com/sharedfiles/filedetails/?id=3857648737) (Workshop ID `3857648737`) (BTR-90 Rostok, BTR-60PB, BMP-3 IFV, Mi-24V/P Hind, Armored SUV M134D, BRDM-2 & 9P148 Konkurs, GAZ-39371 Vodnik, M16A3+M203, AK-74+GP-25)
 >
 > **Try It Live (PvE AI bots server):** `178.168.208.14:43000`
 
@@ -16,6 +16,9 @@ A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock
 - Toggle coax machine guns, autocannons, gun-launchers, rocket pods, and ATGMs on any configured vehicle turret seat (`VehicleMultiWeapon` module).
 - Each weapon keeps its own independent magazine, ammo count, and attachments seamlessly when switching back and forth.
 - **Pre-configured out of the box for GreenZone: Combined Arms:**
+  - **BTR-90 Rostok** (`403`) — Gunner 4-way cycle: 30mm 2A42 (`15455`) ↔ 7.62mm Coaxial PKT (`49417`) ↔ 30mm AG-17 (`49418`) ↔ 9M113 Konkurs ATGM (`49419`), plus Commander 6-tube 902V Tucha (`24301`) volumetric smoke salvo
+  - **BTR-60PB APC** (`402`) — 14.5mm KPVT (`12345`) ↔ 7.62mm Coaxial PKT (`49420`)
+  - **GAZ-39371 Vodnik KPVT** (`47714`) — 14.5mm KPVT (`12345`) ↔ 7.62mm Coaxial PKT (`49420`)
   - **BMP-3 IFV** (`18994`) — Gunner 4-way cycle: 100mm 2A70 (`20501`) ↔ 30mm 2A72 (`49412`) ↔ 9M117M1 Bastion ATGM (`49413`) ↔ 7.62mm Coaxial PKT (`49414`), plus Commander 6-tube 902V Tucha (`24301`) volumetric smoke salvo
   - **BRDM-2** (`4401`) — 14.5mm KPVT (`12345`) ↔ 7.62mm Coaxial PKT (`49410`)
   - **GAZ-39371 Vodnik BPPU** (`401`) — 30mm 2A42 (`15455`) ↔ 7.62mm Coaxial PKT (`49411`)
@@ -49,6 +52,14 @@ A modular, zero-Harmony **RocketMod** plugin for **Unturned** designed to unlock
 ---
 
 ## Showcase & Gameplay Preview
+
+![BTR-90 Rostok Showcase](docs/media/card_10_btr90.jpg)
+
+![BTR-60PB APC Showcase](docs/media/card_11_btr60.jpg)
+
+![BRDM-2 9P148 Konkurs Showcase](docs/media/card_12_brdm2_konkurs.jpg)
+
+![GAZ Vodnik KPVT Showcase](docs/media/card_13_vodnik_kpvt.jpg)
 
 ![Armored SUV M134D Showcase](docs/media/card_09_armored_suv.jpg)
 

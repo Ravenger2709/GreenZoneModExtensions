@@ -119,7 +119,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         public List<VehicleWeaponProfileConfig> Profiles { get; set; } = new List<VehicleWeaponProfileConfig>();
 
         /// <summary>
-        /// Creates the built-in GreenZone default profile set (BRDM-2, Vodnik BPPU, Mi-24P Hind-F, Mi-24V Hind-E, BMP-3).
+        /// Creates the built-in GreenZone default profile set (BRDM-2, Vodnik BPPU, Mi-24P Hind-F, Mi-24V Hind-E, BMP-3, BTR-90, BTR-60PB, Vodnik KPVT).
         /// </summary>
         public static VehicleMultiWeaponConfig CreateDefault()
         {
@@ -275,6 +275,103 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                             {
                                 SlotKey = "coax_pkt",
                                 ItemId = 49414,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "btr90_gunner",
+                        Enabled = true,
+                        VehicleId = 403,
+                        VehicleGuid = "40540eef13174a238d878f42e276ce0c",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "2a42_30mm",
+                                ItemId = 15455,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "coax_pkt",
+                                ItemId = 49417,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "ag17_30mm",
+                                ItemId = 49418,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "9m113_konkurs",
+                                ItemId = 49419,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.SemiFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "btr60_gunner",
+                        Enabled = true,
+                        VehicleId = 402,
+                        VehicleGuid = "3ecf189daa334cfebc19963c8cf003f8",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "kpvt",
+                                ItemId = 12345,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "coax_pkt",
+                                ItemId = 49420,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "vodnik_kpvt_gunner",
+                        Enabled = true,
+                        VehicleId = 47714,
+                        VehicleGuid = "7c39371e8f2a4b6d90a5e14c47714002",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "kpvt",
+                                ItemId = 12345,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "coax_pkt",
+                                ItemId = 49420,
                                 ItemGuid = string.Empty,
                                 DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
                                 SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
