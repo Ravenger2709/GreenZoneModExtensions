@@ -132,7 +132,7 @@ A modular, **zero-Harmony, zero-reflection** **RocketMod** plugin for **Unturned
 | RU / Soviet | T-55 | `47715` | 100mm D-10T2S ↔ PKT (`V`) + TPKU-2B Commander Cupola |
 | RU / Soviet | T-34-85 | `47717` | 85mm ZiS-S-53 ↔ Coax DT (`V`) + Bow DT-29 MG |
 
-### 6. Helicopters (7)
+### 5. Helicopters (7)
 ![Helicopters](docs/media/06_helicopters.jpg)
 
 | Faction | Vehicle | ID | Primary Armament / Role |
@@ -145,7 +145,7 @@ A modular, **zero-Harmony, zero-reflection** **RocketMod** plugin for **Unturned
 | RU / Soviet | Mi-24P Hind | `12003` | Pilot 30mm GSh-30-2K ↔ 57mm S-5M Rockets (`V`) + Gunner 9M114 Shturm-V + IR Flares |
 | RU / Soviet | Mi-24V Hind | `12004` | Pilot 80mm S-8KO Rockets + Gunner YakB-12.7 ↔ 9M114 Shturm-V (`V`) + IR Flares |
 
-### 8. Infantry Weapons (4)
+### 6. Infantry Weapons (4)
 ![Infantry Weapons](docs/media/08_weapons.jpg)
 
 | Faction | Weapon | Item ID | Ammo / Magazine IDs | Notes |
