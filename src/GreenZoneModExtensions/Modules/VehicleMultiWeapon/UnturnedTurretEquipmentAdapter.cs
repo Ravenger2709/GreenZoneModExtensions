@@ -101,6 +101,12 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
             return passenger?.state;
         }
 
+        public ushort GetStockTurretItemId(uint vehicleInstanceId, byte seatIndex)
+        {
+            var passenger = FindLivePassengerSeat(vehicleInstanceId, seatIndex);
+            return passenger?.turret != null ? passenger.turret.itemID : (ushort)0;
+        }
+
         public void SetPassengerState(uint vehicleInstanceId, byte seatIndex, byte[] state)
         {
             if (state == null || state.Length < VehicleMultiWeaponCoordinator.MinimumWeaponStateLength)

@@ -396,6 +396,10 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                 byte[] eqState = sender.player.equipment.state;
                 ushort barrelId = (eqState != null && eqState.Length >= 8) ? BitConverter.ToUInt16(eqState, 6) : (ushort)0;
                 ushort magId = (eqState != null && eqState.Length >= 10) ? BitConverter.ToUInt16(eqState, 8) : (ushort)24201;
+                if (magId == 0)
+                {
+                    magId = 24201;
+                }
 
                 for (int i = 0; i < TuchaExtraTubes.Length; i++)
                 {
@@ -406,10 +410,10 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                     Vector3 origin = baseOrigin + right * tube.sideOffsetM + Vector3.up * 0.16f;
 
                     sender.ReceivePlayProject(origin, dir, barrelId, magId);
-                    SendPlayProjectRpc.Invoke(
+                    SendPlayProjectRpc?.Invoke(
                         sender.GetNetId(),
                         ENetReliability.Reliable,
-                        Provider.GatherClientConnections(),
+                        Provider.GatherRemoteClientConnections(),
                         origin,
                         dir,
                         barrelId,

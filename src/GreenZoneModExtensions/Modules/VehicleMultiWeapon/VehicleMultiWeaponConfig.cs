@@ -98,7 +98,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
     public sealed class VehicleMultiWeaponConfig
     {
         /// <summary>Current JSON configuration schema version.</summary>
-        public const int CurrentSchemaVersion = 1;
+        public const int CurrentSchemaVersion = 6;
 
         /// <summary>Default debounce window in seconds before flushing dirty secondary ammo state to disk.</summary>
         public const float DefaultPersistDebounceSeconds = 5.0f;
@@ -129,8 +129,15 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         public List<VehicleWeaponProfileConfig> Profiles { get; set; } = new List<VehicleWeaponProfileConfig>();
 
         /// <summary>
-        /// Creates the built-in GreenZone default profile set (BRDM-2, Vodnik BPPU, Mi-24P Hind-F, Mi-24V Hind-E, BMP-3, BTR-90, BTR-60PB, Vodnik KPVT).
+        /// Creates the built-in GreenZone default profile set (BRDM-2, Vodnik BPPU, Mi-24P Hind-F, Mi-24V Hind-E, BMP-3, BTR-90, BTR-60PB, Vodnik KPVT, T-34-85, T-55, T-72, T-90).
         /// </summary>
+        /// <remarks>
+        /// Attack helicopter crew role contract (no placeholder item IDs are registered until NATO missile items ship):
+        /// <list type="bullet">
+        ///   <item><description>AH-1Z Viper (<c>12006</c>, GUID <c>d339b41a1df8438bb173ed94dbe4072f</c>): <c>Seat_0</c> (<c>Turret_0</c>) is Hydra-70 rockets only (<c>34700</c>); <c>Seat_1</c> (<c>Turret_1</c>, stock M197 <c>11940</c>) owns future switchable AGM-114 Hellfire ATGM and AIM-9 Sidewinder AA missile slots.</description></item>
+        ///   <item><description>AH-64D Apache (<c>47740</c>, GUID <c>5fdc145b63c94de0abc88c7eec4e61cc</c>): <c>Seat_0</c> (<c>Turret_0</c>) is Hydra-70 rockets only (<c>34700</c>); <c>Seat_1</c> (<c>Turret_1</c>, stock M230 <c>11940</c>) owns future switchable AGM-114 Hellfire ATGM slot.</description></item>
+        /// </list>
+        /// </remarks>
         public static VehicleMultiWeaponConfig CreateDefault()
         {
             return new VehicleMultiWeaponConfig
@@ -556,6 +563,274 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                                 DefaultFiremode = WeaponSlotConfig.SemiFiremode,
                                 SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
                             }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "m1a2_abrams_commander",
+                        Enabled = true,
+                        VehicleId = 19002,
+                        VehicleGuid = "7cb6137e79c74b0ba0d95a648bf8a0a1",
+                        SeatIndex = 2,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "m2hb_50cal",
+                                ItemId = 34703,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "m257_smoke",
+                                ItemId = 31019,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.SemiFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "stryker_m1126_icv_commander",
+                        Enabled = true,
+                        VehicleId = 5621,
+                        VehicleGuid = "5b8e5bfa6ab1467eaa45b875f23c36b7",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "m2hb_50cal",
+                                ItemId = 34703,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "m257_smoke",
+                                ItemId = 31019,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.SemiFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "stryker_m1128_mgs_commander",
+                        Enabled = true,
+                        VehicleId = 33023,
+                        VehicleGuid = "3322df3ae565455c8cff7fca0db79174",
+                        SeatIndex = 2,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "m2hb_50cal",
+                                ItemId = 34703,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "m257_smoke",
+                                ItemId = 31019,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.SemiFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "lav25_gunner",
+                        Enabled = true,
+                        VehicleId = 5802,
+                        VehicleGuid = "6495875b43da40b89f4e38f3c87d7c0c",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "m242_25mm",
+                                ItemId = 13940,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "coax_m240c",
+                                ItemId = 49713,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            },
+                            new WeaponSlotConfig
+                            {
+                                SlotKey = "m257_smoke",
+                                ItemId = 31019,
+                                ItemGuid = string.Empty,
+                                DefaultFiremode = WeaponSlotConfig.SemiFiremode,
+                                SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                            }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "tunguska_2k22_gunner",
+                        Enabled = true,
+                        VehicleId = 47727,
+                        VehicleGuid = "a47727b2c6e14d9f8a3e51c047727001",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig { SlotKey = "2a38m_30mm", ItemId = 49442, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "9m311_sam", ItemId = 49443, DefaultFiremode = WeaponSlotConfig.SemiFiremode }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "lav_ad_gunner",
+                        Enabled = true,
+                        VehicleId = 47729,
+                        VehicleGuid = "93ba9c16f19a476da9edb7367677d2c7",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig { SlotKey = "gau12_25mm", ItemId = 49701, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "fim92_stinger", ItemId = 31014, DefaultFiremode = WeaponSlotConfig.SemiFiremode }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "m2a3_bradley_gunner",
+                        Enabled = true,
+                        VehicleId = 19001,
+                        VehicleGuid = "a66d7b95dd204953a0d0f7e5012a2ffe",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig { SlotKey = "m242_25mm", ItemId = 13940, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "coax_m240c", ItemId = 49713, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "bgm71_tow2", ItemId = 24304, DefaultFiremode = WeaponSlotConfig.SemiFiremode }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "m6_linebacker_gunner",
+                        Enabled = true,
+                        VehicleId = 47730,
+                        VehicleGuid = "c320f8f5e41c4f6d9addb1a4f8849066",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig { SlotKey = "m242_25mm", ItemId = 13940, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "coax_m240c", ItemId = 49713, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "fim92_stinger", ItemId = 31014, DefaultFiremode = WeaponSlotConfig.SemiFiremode }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "hmmwv_avenger_gunner",
+                        Enabled = true,
+                        VehicleId = 47736,
+                        VehicleGuid = "e011f79995734d69a407a20bd8a20a48",
+                        SeatIndex = 2,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig { SlotKey = "fim92_stinger", ItemId = 31014, DefaultFiremode = WeaponSlotConfig.SemiFiremode },
+                            new WeaponSlotConfig { SlotKey = "m3p_50cal", ItemId = 34703, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "m1117_asv_gunner",
+                        Enabled = true,
+                        VehicleId = 33043,
+                        VehicleGuid = "7f23df5ab1a049b89a8504edfe18e77e",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig { SlotKey = "mk19_40mm", ItemId = 49704, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "m2hb_50cal", ItemId = 49712, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "ah1z_viper_gunner",
+                        Enabled = true,
+                        VehicleId = 12006,
+                        VehicleGuid = "d339b41a1df8438bb173ed94dbe4072f",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig { SlotKey = "m197_20mm", ItemId = 11940, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "agm114_hellfire", ItemId = 49705, DefaultFiremode = WeaponSlotConfig.SemiFiremode },
+                            new WeaponSlotConfig { SlotKey = "aim9m_sidewinder", ItemId = 49706, DefaultFiremode = WeaponSlotConfig.SemiFiremode }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "ah64d_apache_gunner",
+                        Enabled = true,
+                        VehicleId = 47740,
+                        VehicleGuid = "5fdc145b63c94de0abc88c7eec4e61cc",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig { SlotKey = "m230_30mm", ItemId = 49702, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "agm114_hellfire", ItemId = 49705, DefaultFiremode = WeaponSlotConfig.SemiFiremode }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "bmd3k_gunner",
+                        Enabled = true,
+                        VehicleId = 24724,
+                        VehicleGuid = "80b8168d00a14f94a3214b8620bb34bb",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig { SlotKey = "2a42_30mm", ItemId = 15455, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "9m113_konkurs", ItemId = 49419, DefaultFiremode = WeaponSlotConfig.SemiFiremode },
+                            new WeaponSlotConfig { SlotKey = "coax_pkt", ItemId = 49417, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "tucha_smoke", ItemId = 49432, DefaultFiremode = WeaponSlotConfig.SemiFiremode }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "bmp2_gunner",
+                        Enabled = true,
+                        VehicleId = 24725,
+                        VehicleGuid = "272cb177f4b4481aa9d40ff09ec4f0cc",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig { SlotKey = "2a42_30mm", ItemId = 15455, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "9m113_konkurs", ItemId = 49419, DefaultFiremode = WeaponSlotConfig.SemiFiremode },
+                            new WeaponSlotConfig { SlotKey = "coax_pkt", ItemId = 49417, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "tucha_smoke", ItemId = 49432, DefaultFiremode = WeaponSlotConfig.SemiFiremode }
+                        }
+                    },
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "bmp2d_gunner",
+                        Enabled = true,
+                        VehicleId = 24726,
+                        VehicleGuid = "80cbc839f26e41bf994c4ddb6d6f6255",
+                        SeatIndex = 1,
+                        Weapons = new List<WeaponSlotConfig>
+                        {
+                            new WeaponSlotConfig { SlotKey = "2a42_30mm", ItemId = 15455, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "9m113_konkurs", ItemId = 49419, DefaultFiremode = WeaponSlotConfig.SemiFiremode },
+                            new WeaponSlotConfig { SlotKey = "coax_pkt", ItemId = 49417, DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode },
+                            new WeaponSlotConfig { SlotKey = "tucha_smoke", ItemId = 49432, DefaultFiremode = WeaponSlotConfig.SemiFiremode }
                         }
                     }
                 }

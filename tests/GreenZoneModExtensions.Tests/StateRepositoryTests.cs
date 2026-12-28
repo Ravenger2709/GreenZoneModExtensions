@@ -15,6 +15,7 @@ namespace GreenZone.ModExtensions.Tests
             TestRemoveVehicleAndPruneMissingVehicles();
             TestCorruptStateFileHandledGracefully();
             TestExportAndImportVehicleRecords();
+            TestAstraA6_ActiveSlotKeyAndItemIdRoundTripAndLegacyV1Detection();
         }
 
         private static void TestEmptyLoadAndDirtyTrackingAndDefensiveCloning()
@@ -73,7 +74,7 @@ namespace GreenZone.ModExtensions.Tests
             // Validate JSON independently with System.Text.Json.
             var raw = File.ReadAllText(repo1.StateFilePath, Encoding.UTF8);
             using var doc = JsonDocument.Parse(raw);
-            AssertEx.Equal(1, doc.RootElement.GetProperty("schemaVersion").GetInt32(), "schemaVersion == 1");
+            AssertEx.Equal(VehicleWeaponStateRepository.CurrentSchemaVersion, doc.RootElement.GetProperty("schemaVersion").GetInt32(), "schemaVersion == 2");
             AssertEx.Equal(2, doc.RootElement.GetProperty("seats").GetArrayLength(), "2 seat records persisted");
 
             // Load into a fresh repository instance.
@@ -188,6 +189,46 @@ namespace GreenZone.ModExtensions.Tests
             AssertEx.Require(repo.TryGetSecondarySlotState(new VehicleSeatKey(999, 2), "aux_gun", out var importedAux),
                 "imported seat 2 secondary slot present");
             AssertEx.Equal((byte)112, importedAux[10], "imported seat 2 ammo preserved");
+        }
+
+        private static void TestAstraA6_ActiveSlotKeyAndItemIdRoundTripAndLegacyV1Detection()
+        {
+            using var temp = new TempDirectoryScope("repo-a6-slotkey");
+            var host = new RecordingHost(temp.DirectoryPath);
+            var repo1 = new VehicleWeaponStateRepository(temp.DirectoryPath);
+
+            var key = new VehicleSeatKey(610, 1);
+            var towBytes = FakeWeaponAsset.CreateWeaponState(24305, ammo: 2, firemode: 1);
+            repo1.SetSecondarySlotState(key, "m2a3_bradley_gunner", "bgm71_tow2", towBytes);
+            repo1.SetActiveSlot(key, "m2a3_bradley_gunner", 2, "bgm71_tow2", 24304);
+            AssertEx.Require(repo1.SaveIfDirty(host), "v2 repo saved");
+
+            var repo2 = new VehicleWeaponStateRepository(temp.DirectoryPath);
+            repo2.Load(host);
+            AssertEx.Require(repo2.TryGetActiveSlot(key, out var idx, out var slotKey, out var itemId, out var isLegacy),
+                "A6: TryGetActiveSlot reads v2 identity");
+            AssertEx.Equal(2, idx, "A6: activeSlotIndex == 2");
+            AssertEx.Equal("bgm71_tow2", slotKey, "A6: activeSlotKey round-tripped");
+            AssertEx.Equal((ushort)24304, itemId, "A6: activeItemId round-tripped");
+            AssertEx.Require(!isLegacy, "A6: v2 record is NOT legacy index-only");
+
+            // Write a legacy v1 file (no activeSlotKey / activeItemId) and confirm isLegacyIndexOnly == true.
+            var v1Json =
+                "{\n" +
+                "  \"schemaVersion\": 1,\n" +
+                "  \"seats\": [\n" +
+                $"    {{\"vehicleInstanceId\": 611, \"seatIndex\": 1, \"profileId\": \"m2a3_bradley_gunner\", \"activeSlotIndex\": 1, \"secondarySlots\": {{\"bgm71_tow2\": \"{Convert.ToBase64String(towBytes)}\"}}}}\n" +
+                "  ]\n" +
+                "}\n";
+            File.WriteAllText(repo1.StateFilePath, v1Json, Encoding.UTF8);
+            var repoLegacy = new VehicleWeaponStateRepository(temp.DirectoryPath);
+            repoLegacy.Load(host);
+            AssertEx.Require(repoLegacy.TryGetActiveSlot(new VehicleSeatKey(611, 1), out var legIdx, out var legKey, out var legItem, out var legOnly),
+                "A6: Legacy v1 record loaded");
+            AssertEx.Equal(1, legIdx, "A6: legacy index == 1");
+            AssertEx.Equal(string.Empty, legKey, "A6: legacy slotKey empty");
+            AssertEx.Equal((ushort)0, legItem, "A6: legacy itemId == 0");
+            AssertEx.Require(legOnly, "A6: legacy v1 record flagged isLegacyIndexOnly == true");
         }
     }
 }

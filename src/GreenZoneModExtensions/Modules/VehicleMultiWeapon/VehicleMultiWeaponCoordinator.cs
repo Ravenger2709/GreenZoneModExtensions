@@ -21,7 +21,10 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         public const int MinimumWeaponStateLength = 18;
 
         /// <summary>Current JSON payload schema version used for cross-plugin vehicle state export/import.</summary>
-        public const int ExportPayloadVersion = 1;
+        public const int ExportPayloadVersion = 2;
+
+        /// <summary>Grace window (ms) before sustained equipment item mismatch triggers desync recovery.</summary>
+        public const int EquipSyncGraceWindowMs = 600;
 
         /// <summary>Interval in seconds between lightweight seat-tracking reconciliation sweeps in <see cref="OnFixedTick"/>.</summary>
         public const float DefaultSeatReconcileIntervalSeconds = 0.5f;
@@ -124,12 +127,50 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                 return;
             }
 
-            var desiredSlotIndex = 0;
-            if (repository.TryGetActiveSlotIndex(seatKey, out var persistedSlotIndex) &&
-                persistedSlotIndex > 0 &&
-                persistedSlotIndex < profile.Weapons.Count)
+            // P1-D: Validate Slot 0 BEFORE attaching either primary or persisted secondary slot so a misconfigured
+            // Slot 0 can NEVER corrupt vanilla Passenger.state (neither on entry nor on later V-switch back to Slot 0).
+            var slot0 = profile.Weapons[0];
+            var resolvedSlot0Id = adapter.ResolveWeaponItemId(slot0);
+            if (resolvedSlot0Id == 0)
             {
-                desiredSlotIndex = persistedSlotIndex;
+                LogMissingWeaponAssetOnce(profile.ProfileId, slot0);
+                return;
+            }
+
+            var stockTurretItemId = adapter.GetStockTurretItemId(seatKey.VehicleInstanceId, seatKey.SeatIndex);
+            if (stockTurretItemId != 0 && resolvedSlot0Id != stockTurretItemId)
+            {
+                host?.LogWarning(
+                    moduleId,
+                    $"Refusing to attach '{profile.ProfileId}' (vehicle={profile.VehicleId}, seat={seatKey.SeatIndex}): Slot 0 resolved to item {resolvedSlot0Id}, which does not match stock turret item {stockTurretItemId}.");
+                return;
+            }
+
+            var desiredSlotIndex = 0;
+            if (repository.TryGetActiveSlot(
+                seatKey,
+                out var persistedSlotIndex,
+                out var persistedSlotKey,
+                out var persistedItemId,
+                out var isLegacyIndexOnly))
+            {
+                desiredSlotIndex = ResolvePersistedActiveSlotIndex(
+                    profile,
+                    persistedSlotIndex,
+                    persistedSlotKey,
+                    persistedItemId,
+                    isLegacyIndexOnly,
+                    slotKey => repository.TryGetSecondarySlotState(seatKey, slotKey, out _));
+
+                var resolvedSlot = profile.Weapons[desiredSlotIndex];
+                var resolvedSlotItemId = adapter.ResolveWeaponItemId(resolvedSlot);
+                if (desiredSlotIndex != persistedSlotIndex ||
+                    isLegacyIndexOnly ||
+                    !string.Equals(persistedSlotKey, resolvedSlot.SlotKey, StringComparison.OrdinalIgnoreCase) ||
+                    persistedItemId != resolvedSlotItemId)
+                {
+                    repository.SetActiveSlot(seatKey, profile.ProfileId, desiredSlotIndex, resolvedSlot.SlotKey, resolvedSlotItemId);
+                }
             }
 
             if (desiredSlotIndex > 0 && TryAttachSecondarySlotOnEnter(playerId, seatKey, profile, desiredSlotIndex, snapshot))
@@ -140,7 +181,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
             if (desiredSlotIndex > 0)
             {
                 // Graceful fallback to slot 0 when saved secondary weapon asset cannot be resolved.
-                repository.SetActiveSlotIndex(seatKey, profile.ProfileId, 0);
+                repository.SetActiveSlot(seatKey, profile.ProfileId, 0, slot0.SlotKey, resolvedSlot0Id);
             }
 
             AttachPrimarySlotOnEnter(playerId, seatKey, profile, snapshot);
@@ -270,6 +311,12 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
             }
 
             repository.RemoveVehicle(vehicleInstanceId);
+            // A7: Flush removal immediately on vehicle destruction so stale vehicle records never resurrect on crash.
+            if (repository.IsDirty)
+            {
+                repository.SaveIfDirty(host);
+                dirtyElapsedSeconds = 0f;
+            }
         }
 
         /// <summary>
@@ -293,6 +340,13 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                 }
             }
 
+            // A7: Flush immediately on VirtualGarage export/store lifecycle boundary.
+            if (repository.IsDirty)
+            {
+                repository.SaveIfDirty(host);
+                dirtyElapsedSeconds = 0f;
+            }
+
             var exportedSeats = repository.ExportVehicleRecords(vehicleInstanceId);
             if (exportedSeats == null || exportedSeats.Count == 0)
             {
@@ -310,6 +364,8 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                 seatObj.Set("seatIndex", JsonValue.FromInteger(seat.SeatIndex));
                 seatObj.Set("profileId", JsonValue.FromString(seat.ProfileId ?? string.Empty));
                 seatObj.Set("activeSlotIndex", JsonValue.FromInteger(seat.ActiveSlotIndex));
+                seatObj.Set("activeSlotKey", JsonValue.FromString(seat.ActiveSlotKey ?? string.Empty));
+                seatObj.Set("activeItemId", JsonValue.FromInteger(seat.ActiveItemId));
 
                 var slotsObj = new JsonObject();
                 var slotKeys = new List<string>(seat.SecondarySlots.Keys);
@@ -371,7 +427,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
             if (!rootObj.TryGetValue("version", out var versionVal) ||
                 !versionVal.TryGetInt32(out var version) ||
-                version != ExportPayloadVersion)
+                (version != 1 && version != ExportPayloadVersion))
             {
                 host?.LogWarning(
                     moduleId,
@@ -432,21 +488,28 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                     continue;
                 }
 
-                var activeSlotIndex = 0;
+                var rawActiveSlotIndex = 0;
+                var activeSlotOutOfRange = false;
                 if (seatObj.TryGetValue("activeSlotIndex", out var activeVal) && activeVal.Kind != JsonValueKind.Null)
                 {
-                    if (activeVal.TryGetInt32(out var parsedActive) &&
-                        parsedActive >= 0 &&
-                        parsedActive < profile.Weapons.Count)
+                    if (activeVal.TryGetInt32(out var parsedActive) && parsedActive >= 0)
                     {
-                        activeSlotIndex = parsedActive;
+                        rawActiveSlotIndex = parsedActive;
                     }
                     else
                     {
-                        host?.LogWarning(
-                            moduleId,
-                            $"Reset out-of-range activeSlotIndex for vehicle {newVehicleInstanceId} seat {seatIndex} profile '{profile.ProfileId}'.");
+                        activeSlotOutOfRange = true;
                     }
+                }
+
+                var rawActiveSlotKey = seatObj.TryGetValue("activeSlotKey", out var activeKeyVal) && activeKeyVal.Kind == JsonValueKind.String
+                    ? activeKeyVal.AsString()?.Trim() ?? string.Empty
+                    : string.Empty;
+
+                ushort rawActiveItemId = 0;
+                if (seatObj.TryGetValue("activeItemId", out var activeItemVal) && activeItemVal.TryGetUInt16(out var parsedActiveItemId))
+                {
+                    rawActiveItemId = parsedActiveItemId;
                 }
 
                 var secondarySlotConfigs = new Dictionary<string, WeaponSlotConfig>(StringComparer.OrdinalIgnoreCase);
@@ -519,15 +582,32 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                     }
                 }
 
+                var isLegacyV1Payload = version == 1 && string.IsNullOrEmpty(rawActiveSlotKey) && rawActiveItemId == 0;
+                var activeSlotIndex = ResolvePersistedActiveSlotIndex(
+                    profile,
+                    rawActiveSlotIndex,
+                    rawActiveSlotKey,
+                    rawActiveItemId,
+                    isLegacyV1Payload,
+                    slotKey => validatedSecondarySlots.ContainsKey(slotKey));
+
+                if (activeSlotOutOfRange ||
+                    (string.IsNullOrEmpty(rawActiveSlotKey) && rawActiveItemId == 0 && rawActiveSlotIndex >= profile.Weapons.Count))
+                {
+                    host?.LogWarning(
+                        moduleId,
+                        $"Reset out-of-range activeSlotIndex for vehicle {newVehicleInstanceId} seat {seatIndex} profile '{profile.ProfileId}'.");
+                }
+
                 if (activeSlotIndex > 0)
                 {
-                    var activeSlotKey = profile.Weapons[activeSlotIndex]?.SlotKey?.Trim();
-                    if (string.IsNullOrEmpty(activeSlotKey) || !validatedSecondarySlots.ContainsKey(activeSlotKey))
+                    var activeSlotKeyCheck = profile.Weapons[activeSlotIndex]?.SlotKey?.Trim();
+                    if (string.IsNullOrEmpty(activeSlotKeyCheck) || !validatedSecondarySlots.ContainsKey(activeSlotKeyCheck))
                     {
                         host?.LogWarning(
                             moduleId,
                             $"Reset activeSlotIndex {activeSlotIndex} to 0 for vehicle {newVehicleInstanceId} seat {seatIndex} " +
-                            $"because no valid state was present for slot '{activeSlotKey}'.");
+                            $"because no valid state was present for slot '{activeSlotKeyCheck}'.");
                         activeSlotIndex = 0;
                     }
                 }
@@ -537,16 +617,26 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                     continue;
                 }
 
+                var resolvedSlot = profile.Weapons[activeSlotIndex];
+                var resolvedSlotItemId = adapter.ResolveWeaponItemId(resolvedSlot);
                 validatedSeats.Add(new VehicleSeatStateSnapshot(
                     seatIndex,
                     profile.ProfileId,
                     activeSlotIndex,
-                    validatedSecondarySlots));
+                    validatedSecondarySlots,
+                    resolvedSlot?.SlotKey ?? string.Empty,
+                    resolvedSlotItemId != 0 ? resolvedSlotItemId : (resolvedSlot?.ItemId ?? (ushort)0)));
             }
 
             if (validatedSeats.Count > 0)
             {
                 repository.ImportVehicleRecords(newVehicleInstanceId, validatedSeats);
+                // A7: Flush immediately on VirtualGarage restore boundary so restored state survives crash.
+                if (repository.IsDirty)
+                {
+                    repository.SaveIfDirty(host);
+                    dirtyElapsedSeconds = 0f;
+                }
             }
         }
 
@@ -751,8 +841,28 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         {
             var slot0 = profile.Weapons[0];
             var resolvedSlot0Id = adapter.ResolveWeaponItemId(slot0);
-            var activeItemId = snapshot.EquippedItemId != 0 ? snapshot.EquippedItemId : resolvedSlot0Id;
-            var liveBuffer = snapshot.EquipmentState;
+            // P1-D: If Slot 0 asset cannot be resolved, NEVER attach a Slot 0 session or copy unknown equipment bytes into Passenger.state!
+            if (resolvedSlot0Id == 0)
+            {
+                LogMissingWeaponAssetOnce(profile.ProfileId, slot0);
+                return;
+            }
+
+            // P1-D residual: Verify resolved Slot 0 matches the seat's actual stock turret itemID so a misconfigured
+            // Slot 0 pointing at a secondary weapon can NEVER overwrite vanilla Passenger.state!
+            var stockTurretItemId = adapter.GetStockTurretItemId(seatKey.VehicleInstanceId, seatKey.SeatIndex);
+            if (stockTurretItemId != 0 && resolvedSlot0Id != stockTurretItemId)
+            {
+                host?.LogWarning(
+                    moduleId,
+                    $"Refusing to attach '{profile.ProfileId}' (vehicle={profile.VehicleId}, seat={seatKey.SeatIndex}): Slot 0 resolved to item {resolvedSlot0Id}, which does not match stock turret item {stockTurretItemId}.");
+                return;
+            }
+
+            // P1-7: Never accept a mismatched secondary slot weapon/state buffer as Slot 0 (protects vanilla Passenger.state on /gzmodext reload).
+            var mismatchedItem = snapshot.EquippedItemId != resolvedSlot0Id;
+            var activeItemId = resolvedSlot0Id;
+            var liveBuffer = mismatchedItem ? null : snapshot.EquipmentState;
 
             if (liveBuffer == null || liveBuffer.Length < MinimumWeaponStateLength)
             {
@@ -824,8 +934,24 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
             if (session.ActiveItemId != 0 && snapshot.EquippedItemId != session.ActiveItemId)
             {
+                var mismatchNowMs = adapter.NowMilliseconds;
+                if (session.EquipMismatchStartedAtMs < 0L)
+                {
+                    session.EquipMismatchStartedAtMs = mismatchNowMs;
+                    return;
+                }
+
+                if ((mismatchNowMs - session.EquipMismatchStartedAtMs) < EquipSyncGraceWindowMs)
+                {
+                    return;
+                }
+
+                // A7: Sustained equip mismatch past grace window -> recover cleanly so V-switch never deadlocks!
+                TryRecoverEquipDesync(session, snapshot);
                 return;
             }
+
+            session.EquipMismatchStartedAtMs = -1L;
 
             var currentSlot = session.Profile.Weapons[session.ActiveSlotIndex];
             var currentState = snapshot.EquipmentState;
@@ -911,91 +1037,264 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                     currentState);
             }
 
-            // 3. Advance to the next weapon slot cyclically.
-            var nextSlotIndex = (session.ActiveSlotIndex + 1) % session.Profile.Weapons.Count;
-            var nextSlot = session.Profile.Weapons[nextSlotIndex];
-            var nextItemId = adapter.ResolveWeaponItemId(nextSlot);
-            if (nextItemId == 0)
+            // 3. P0-3 runtime: Cycle up to Weapons.Count - 1 skipping any missing/unresolvable slot
+            //    so e.g. slot 0 (25mm) -> missing slot 1 (M240C) -> slot 2 (TOW/Stinger) never gets stuck!
+            var weaponCount = session.Profile.Weapons.Count;
+            for (var step = 1; step < weaponCount; step++)
             {
-                LogMissingWeaponAssetOnce(session.Profile.ProfileId, nextSlot);
-                adapter.SendUpdateState(session.PlayerId);
-                return;
-            }
-
-            // 4. Obtain or initialize the next weapon's state without ever aliasing secondary state onto passenger.state.
-            byte[] nextEquipState;
-            if (nextSlotIndex == 0)
-            {
-                var passengerState = adapter.GetPassengerState(
-                    session.SeatKey.VehicleInstanceId,
-                    session.SeatKey.SeatIndex);
-                if (passengerState == null || passengerState.Length < MinimumWeaponStateLength)
+                var nextSlotIndex = (session.ActiveSlotIndex + step) % weaponCount;
+                var nextSlot = session.Profile.Weapons[nextSlotIndex];
+                var nextItemId = adapter.ResolveWeaponItemId(nextSlot);
+                if (nextItemId == 0)
                 {
-                    passengerState = adapter.CreateDefaultWeaponState(nextSlot);
+                    LogMissingWeaponAssetOnce(session.Profile.ProfileId, nextSlot);
+                    continue;
+                }
+
+                // 4. Obtain or initialize the next weapon's state without ever aliasing secondary state onto passenger.state.
+                byte[] nextEquipState;
+                var initializedDefaultSlot0 = false;
+                if (nextSlotIndex == 0)
+                {
+                    var passengerState = adapter.GetPassengerState(
+                        session.SeatKey.VehicleInstanceId,
+                        session.SeatKey.SeatIndex);
                     if (passengerState == null || passengerState.Length < MinimumWeaponStateLength)
                     {
-                        LogMissingWeaponAssetOnce(session.Profile.ProfileId, nextSlot);
-                        adapter.SendUpdateState(session.PlayerId);
-                        return;
+                        passengerState = adapter.CreateDefaultWeaponState(nextSlot);
+                        if (passengerState == null || passengerState.Length < MinimumWeaponStateLength)
+                        {
+                            LogMissingWeaponAssetOnce(session.Profile.ProfileId, nextSlot);
+                            continue;
+                        }
+
+                        initializedDefaultSlot0 = true;
                     }
 
                     passengerState[FiremodeStateIndex] = nextSlot.DefaultFiremode;
-                    adapter.SetPassengerState(
-                        session.SeatKey.VehicleInstanceId,
-                        session.SeatKey.SeatIndex,
-                        passengerState);
+                    nextEquipState = passengerState;
                 }
                 else
                 {
-                    passengerState[FiremodeStateIndex] = nextSlot.DefaultFiremode;
-                }
-
-                nextEquipState = passengerState;
-            }
-            else
-            {
-                if (!repository.TryGetSecondarySlotState(session.SeatKey, nextSlot.SlotKey, out var savedSecondary))
-                {
-                    savedSecondary = adapter.CreateDefaultWeaponState(nextSlot);
-                    if (savedSecondary == null || savedSecondary.Length < MinimumWeaponStateLength)
+                    if (!repository.TryGetSecondarySlotState(session.SeatKey, nextSlot.SlotKey, out var savedSecondary))
                     {
-                        LogMissingWeaponAssetOnce(session.Profile.ProfileId, nextSlot);
-                        adapter.SendUpdateState(session.PlayerId);
-                        return;
+                        savedSecondary = adapter.CreateDefaultWeaponState(nextSlot);
+                        if (savedSecondary == null || savedSecondary.Length < MinimumWeaponStateLength)
+                        {
+                            LogMissingWeaponAssetOnce(session.Profile.ProfileId, nextSlot);
+                            continue;
+                        }
                     }
+
+                    nextEquipState = VehicleWeaponStateRepository.CloneBytes(savedSecondary);
+                    nextEquipState[FiremodeStateIndex] = nextSlot.DefaultFiremode;
                 }
 
-                nextEquipState = VehicleWeaponStateRepository.CloneBytes(savedSecondary);
-                nextEquipState[FiremodeStateIndex] = nextSlot.DefaultFiremode;
-                repository.SetSecondarySlotState(
+                // 5. Equip the next turret weapon on the player; if equip fails, continue trying subsequent valid slots.
+                if (!adapter.EquipTurretWeapon(session.PlayerId, nextItemId, nextEquipState))
+                {
+                    continue;
+                }
+
+                if (nextSlotIndex == 0 && initializedDefaultSlot0)
+                {
+                    adapter.SetPassengerState(
+                        session.SeatKey.VehicleInstanceId,
+                        session.SeatKey.SeatIndex,
+                        nextEquipState);
+                }
+                else if (nextSlotIndex > 0)
+                {
+                    repository.SetSecondarySlotState(
+                        session.SeatKey,
+                        session.Profile.ProfileId,
+                        nextSlot.SlotKey,
+                        nextEquipState);
+                }
+
+                // 6. Commit runtime session state and record full active slot identity (index + key + itemId).
+                var previousSlotIndex = session.ActiveSlotIndex;
+                var previousItemId = session.ActiveItemId;
+                session.ActiveSlotIndex = nextSlotIndex;
+                session.ActiveItemId = nextItemId;
+                session.ExpectedFiremode = nextSlot.DefaultFiremode;
+                session.LiveStateBuffer = nextEquipState;
+                session.LastSwitchTimestampMs = nowMs;
+                session.HasSwitched = true;
+                session.EquipMismatchStartedAtMs = -1L;
+
+                repository.SetActiveSlot(
                     session.SeatKey,
                     session.Profile.ProfileId,
+                    nextSlotIndex,
                     nextSlot.SlotKey,
-                    nextEquipState);
-            }
-
-            // 5. Equip the next turret weapon on the player.
-            if (!adapter.EquipTurretWeapon(session.PlayerId, nextItemId, nextEquipState))
-            {
-                adapter.SendUpdateState(session.PlayerId);
+                    nextItemId);
+                host?.LogInfo(
+                    moduleId,
+                    $"Switched gunner {session.PlayerId} on '{session.Profile.ProfileId}' (seat={session.SeatKey.SeatIndex}): " +
+                    $"slot {previousSlotIndex} ({previousItemId}) -> slot {nextSlotIndex} ({nextItemId}, firemode={nextSlot.DefaultFiremode}).");
                 return;
             }
 
-            // 6. Commit runtime session state and record active slot index for this vehicle seat.
+            // No alternate slot could be resolved/equipped: keep current weapon safely in its DefaultFiremode.
+            adapter.SendUpdateState(session.PlayerId);
+        }
+
+        private int ResolvePersistedActiveSlotIndex(
+            VehicleWeaponProfileConfig profile,
+            int persistedSlotIndex,
+            string persistedSlotKey,
+            ushort persistedItemId,
+            bool isLegacyIndexOnly,
+            Func<string, bool> hasSavedSecondaryState)
+        {
+            if (profile?.Weapons == null || profile.Weapons.Count == 0)
+            {
+                return 0;
+            }
+
+            // 1. Prefer stable slotKey match.
+            if (!string.IsNullOrWhiteSpace(persistedSlotKey))
+            {
+                for (var i = 0; i < profile.Weapons.Count; i++)
+                {
+                    var slot = profile.Weapons[i];
+                    if (slot != null && string.Equals(slot.SlotKey, persistedSlotKey, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return i;
+                    }
+                }
+            }
+
+            // 2. Fallback to itemId match.
+            if (persistedItemId != 0)
+            {
+                for (var i = 0; i < profile.Weapons.Count; i++)
+                {
+                    var slot = profile.Weapons[i];
+                    if (slot == null)
+                    {
+                        continue;
+                    }
+
+                    if (slot.ItemId == persistedItemId || adapter.ResolveWeaponItemId(slot) == persistedItemId)
+                    {
+                        return i;
+                    }
+                }
+            }
+
+            // 3. Legacy v1 index-only remap: Bradley (19001) & Linebacker (47730) inserted coax_m240c (49708) at slot 1
+            //    in config v3, shifting TOW-2 / Stinger from legacy slot 1 -> slot 2!
+            if (isLegacyIndexOnly &&
+                persistedSlotIndex == 1 &&
+                profile.Weapons.Count == 3 &&
+                string.Equals(profile.Weapons[1]?.SlotKey, "coax_m240c", StringComparison.OrdinalIgnoreCase) &&
+                (hasSavedSecondaryState == null || !hasSavedSecondaryState("coax_m240c")))
+            {
+                var isBradley =
+                    string.Equals(profile.ProfileId, "m2a3_bradley_gunner", StringComparison.OrdinalIgnoreCase) &&
+                    profile.Weapons[2]?.ItemId == 24304;
+                var isLinebacker =
+                    string.Equals(profile.ProfileId, "m6_linebacker_gunner", StringComparison.OrdinalIgnoreCase) &&
+                    profile.Weapons[2]?.ItemId == 31014;
+                if (isBradley || isLinebacker)
+                {
+                    return 2;
+                }
+            }
+
+            return persistedSlotIndex >= 0 && persistedSlotIndex < profile.Weapons.Count
+                ? persistedSlotIndex
+                : 0;
+        }
+
+        private void TryRecoverEquipDesync(ActiveGunnerSession session, TurretEquipmentSnapshot snapshot)
+        {
+            var matchedIndex = -1;
+            WeaponSlotConfig matchedSlot = null;
+            var equippedId = snapshot.EquippedItemId;
+
+            if (equippedId != 0)
+            {
+                for (var i = 0; i < session.Profile.Weapons.Count; i++)
+                {
+                    var slot = session.Profile.Weapons[i];
+                    var resolvedId = adapter.ResolveWeaponItemId(slot);
+                    if (resolvedId == equippedId || (resolvedId == 0 && slot.ItemId == equippedId))
+                    {
+                        if (i == 0)
+                        {
+                            var stockId = adapter.GetStockTurretItemId(
+                                session.SeatKey.VehicleInstanceId,
+                                session.SeatKey.SeatIndex);
+                            if (stockId != 0 && equippedId != stockId)
+                            {
+                                continue;
+                            }
+                        }
+
+                        matchedIndex = i;
+                        matchedSlot = slot;
+                        break;
+                    }
+                }
+            }
+
+            // Persist the PREVIOUS slot's last known valid buffer (never the mismatched live equipment bytes!).
+            SaveSessionState(session, allowEquipmentRead: false);
+
+            if (matchedIndex < 0 || matchedSlot == null)
+            {
+                host?.LogWarning(
+                    moduleId,
+                    $"Detached gunner {session.PlayerId} on '{session.Profile.ProfileId}' (seat={session.SeatKey.SeatIndex}) after sustained equip desync: expected item {session.ActiveItemId}, found unknown item {equippedId}.");
+                activeSessions.Remove(session.PlayerId);
+                return;
+            }
+
             var previousSlotIndex = session.ActiveSlotIndex;
             var previousItemId = session.ActiveItemId;
-            session.ActiveSlotIndex = nextSlotIndex;
-            session.ActiveItemId = nextItemId;
-            session.ExpectedFiremode = nextSlot.DefaultFiremode;
-            session.LiveStateBuffer = nextEquipState;
-            session.LastSwitchTimestampMs = nowMs;
-            session.HasSwitched = true;
+            session.ActiveSlotIndex = matchedIndex;
+            session.ActiveItemId = equippedId;
+            session.ExpectedFiremode = matchedSlot.DefaultFiremode;
+            session.LiveStateBuffer = snapshot.EquipmentState;
+            session.EquipMismatchStartedAtMs = -1L;
 
-            repository.SetActiveSlotIndex(session.SeatKey, session.Profile.ProfileId, nextSlotIndex);
-            host?.LogInfo(
+            if (snapshot.EquipmentState[FiremodeStateIndex] != matchedSlot.DefaultFiremode)
+            {
+                snapshot.EquipmentState[FiremodeStateIndex] = matchedSlot.DefaultFiremode;
+                if (matchedIndex == 0 && !ReferenceEquals(snapshot.EquipmentState, snapshot.PassengerState))
+                {
+                    adapter.SetPassengerState(
+                        session.SeatKey.VehicleInstanceId,
+                        session.SeatKey.SeatIndex,
+                        snapshot.EquipmentState);
+                }
+
+                adapter.SendUpdateState(session.PlayerId);
+            }
+
+            if (matchedIndex > 0)
+            {
+                repository.SetSecondarySlotState(
+                    session.SeatKey,
+                    session.Profile.ProfileId,
+                    matchedSlot.SlotKey,
+                    snapshot.EquipmentState);
+            }
+
+            repository.SetActiveSlot(
+                session.SeatKey,
+                session.Profile.ProfileId,
+                matchedIndex,
+                matchedSlot.SlotKey,
+                equippedId);
+
+            host?.LogWarning(
                 moduleId,
-                $"Switched gunner {session.PlayerId} on '{session.Profile.ProfileId}' (seat={session.SeatKey.SeatIndex}): " +
-                $"slot {previousSlotIndex} ({previousItemId}) -> slot {nextSlotIndex} ({nextItemId}, firemode={nextSlot.DefaultFiremode}).");
+                $"Recovered equip desync for gunner {session.PlayerId} on '{session.Profile.ProfileId}' (seat={session.SeatKey.SeatIndex}): " +
+                $"re-synced slot {previousSlotIndex} ({previousItemId}) -> actual slot {matchedIndex} ({equippedId}).");
         }
 
         private void SaveSessionState(ActiveGunnerSession session, bool allowEquipmentRead)
@@ -1129,6 +1428,8 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
             public long LastSwitchTimestampMs { get; set; }
 
             public bool HasSwitched { get; set; }
+
+            public long EquipMismatchStartedAtMs { get; set; } = -1L;
         }
     }
 }

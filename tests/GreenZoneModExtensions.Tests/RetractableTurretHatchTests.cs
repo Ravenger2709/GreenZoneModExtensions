@@ -31,6 +31,7 @@ namespace GreenZone.ModExtensions.Tests
             TestDefensiveOnPassengerAddedAndChangedSeatsGuards();
             TestReconcileCatchesMissedTransitionsReloadAndPruning();
             TestUnconfiguredVehiclesCompletelyUnaffected();
+            TestStrykerM1129MortarBayClosedBlocksSeatAndRelocatesOnClose();
             TestStaticSourceContractNoHarmonyNoReflection();
         }
 
@@ -56,7 +57,7 @@ namespace GreenZone.ModExtensions.Tests
             var root = doc.RootElement;
             AssertEx.Equal(1, root.GetProperty("schemaVersion").GetInt32(), "schemaVersion in JSON");
             var rules = root.GetProperty("rules");
-            AssertEx.Equal(1, rules.GetArrayLength(), "default JSON must contain exactly 1 rule (Armored SUV)");
+            AssertEx.Equal(2, rules.GetArrayLength(), "default JSON must contain Armored SUV + Stryker M1129 MC rules");
 
             var suvJson = rules[0];
             AssertEx.Equal("armored_suv_roof_turret", suvJson.GetProperty("ruleId").GetString(), "default ruleId");
@@ -497,6 +498,42 @@ namespace GreenZone.ModExtensions.Tests
             AssertEx.Equal(0, adapter.ForceRemoveCalls.Count, "zero ejects on unconfigured vehicle");
             AssertEx.Equal(0, adapter.Notifications.Count, "zero notifications on unconfigured vehicle");
             AssertEx.Equal(0, coordinator.TrackedVehicleCount, "unconfigured vehicle is never tracked");
+        }
+
+        private static void TestStrykerM1129MortarBayClosedBlocksSeatAndRelocatesOnClose()
+        {
+            var adapter = new FakeHatchVehicleAdapter();
+            var cfg = RetractableTurretHatchConfig.CreateDefault();
+            var coordinator = new RetractableTurretHatchCoordinator(cfg, adapter);
+
+            var strykerGuid = Guid.Parse(RetractableTurretHatchConfig.DefaultStrykerM1129VehicleGuid);
+            var stryker = adapter.AddVehicle(
+                instanceId: 88,
+                vehicleId: RetractableTurretHatchConfig.DefaultStrykerM1129VehicleId,
+                vehicleGuid: strykerGuid,
+                seatCount: 5,
+                roofOpen: false);
+            stryker.Seats[0] = DriverId;
+            stryker.Seats[1] = Passenger1Id;
+
+            // Swap to mortar Seat_2 while roof doors are closed -> BLOCKED!
+            AssertEx.Require(
+                !coordinator.OnSwapSeatRequested(Passenger1Id, 88, fromSeatIndex: 1, toSeatIndex: 2),
+                "Stryker M1129 MC must block swapping into mortar Seat_2 while mortar doors are closed");
+
+            // Open doors -> allowed!
+            stryker.IsRoofOpen = true;
+            AssertEx.Require(
+                coordinator.OnSwapSeatRequested(Passenger1Id, 88, fromSeatIndex: 1, toSeatIndex: 2),
+                "Stryker M1129 MC must allow mortar Seat_2 when mortar doors are open");
+
+            // Put gunner in Seat_2 and close doors -> auto-relocates to cabin Seat_3 (since Seat_1 occupied).
+            stryker.Seats[2] = GunnerId;
+            coordinator.OnPassengerAdded(88, 2, GunnerId);
+            stryker.IsRoofOpen = false;
+            coordinator.OnVehicleSirensUpdated(88);
+            AssertEx.Equal(0UL, stryker.Seats[2], "Stryker mortar Seat_2 emptied on hatch close");
+            AssertEx.Equal(GunnerId, stryker.Seats[3], "Stryker mortar gunner relocated into cabin Seat_3");
         }
 
         private static void TestStaticSourceContractNoHarmonyNoReflection()

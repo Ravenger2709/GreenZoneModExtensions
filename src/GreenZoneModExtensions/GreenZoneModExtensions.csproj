@@ -7,10 +7,10 @@
     <Deterministic>true</Deterministic>
     <AssemblyName>GreenZoneModExtensions</AssemblyName>
     <RootNamespace>GreenZone.ModExtensions</RootNamespace>
-    <Version>2026.12.20.1</Version>
-    <AssemblyVersion>2026.12.20.1</AssemblyVersion>
-    <FileVersion>2026.12.20.1</FileVersion>
-    <InformationalVersion>GZME-20261220.001-tanks-t34-t55-t72-t90</InformationalVersion>
+    <Version>2026.12.28.1</Version>
+    <AssemblyVersion>2026.12.28.1</AssemblyVersion>
+    <FileVersion>2026.12.28.1</FileVersion>
+    <InformationalVersion>GZME-20261228.001-armturned-v16</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
 

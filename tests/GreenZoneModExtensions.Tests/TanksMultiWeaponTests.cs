@@ -16,6 +16,10 @@ namespace GreenZone.ModExtensions.Tests
         private static readonly Guid T72Guid = Guid.Parse("7b9a41c2f83e4d059a6e1c4b2d807202");
         private const ushort T90Id = 18995;
         private static readonly Guid T90Guid = Guid.Parse("bed2e2b5e8324bb69840d6d601ad53fa");
+        private const ushort M1A2AbramsId = 19002;
+        private static readonly Guid M1A2AbramsGuid = Guid.Parse("7cb6137e79c74b0ba0d95a648bf8a0a1");
+        private const ushort M1117AsvId = 33043;
+        private static readonly Guid M1117AsvGuid = Guid.Parse("7f23df5ab1a049b89a8504edfe18e77e");
 
         private const byte FiremodeSemi = 1;
         private const byte FiremodeAuto = 2;
@@ -24,6 +28,7 @@ namespace GreenZone.ModExtensions.Tests
         {
             TestT90GunnerThreeWayAndCommanderTwoWaySwitch();
             TestT34T55T72TwoWayGunnerAndT72CommanderSmokeSwitch();
+            TestM1A2AbramsCommanderSmokeAndM1117GunnerSwitch();
         }
 
         private static void TestT90GunnerThreeWayAndCommanderTwoWaySwitch()
@@ -175,6 +180,81 @@ namespace GreenZone.ModExtensions.Tests
             AssertEx.Equal(true, VehicleMultiWeaponConfig.IsTuchaSmokeLauncher(24301), "APC Tucha 24301 fires 6-tube salvo");
             AssertEx.Equal(true, VehicleMultiWeaponConfig.IsTuchaSmokeLauncher(49432), "Tank Tucha 49432 fires 6-tube salvo");
             AssertEx.Equal(false, VehicleMultiWeaponConfig.IsTuchaSmokeLauncher(49428), "NSVT 49428 is not Tucha smoke");
+        }
+
+        private static void TestM1A2AbramsCommanderSmokeAndM1117GunnerSwitch()
+        {
+            using var temp = new TempDirectoryScope("abrams-m1117-multiweapon");
+            var host = new RecordingHost(temp.DirectoryPath);
+            var config = VehicleMultiWeaponConfig.CreateDefault();
+            var repo = new VehicleWeaponStateRepository(temp.DirectoryPath);
+            repo.Load(host);
+
+            var adapter = new FakeTurretEquipmentAdapter();
+            adapter.RegisterAsset(new FakeWeaponAsset(34703, Guid.Empty, 49542, defaultAmmo: 100, defaultFiremode: FiremodeAuto));
+            adapter.RegisterAsset(new FakeWeaponAsset(49712, Guid.Empty, 49542, defaultAmmo: 100, defaultFiremode: FiremodeAuto));
+            adapter.RegisterAsset(new FakeWeaponAsset(31019, Guid.Empty, 24201, defaultAmmo: 6, defaultFiremode: FiremodeSemi));
+            adapter.RegisterAsset(new FakeWeaponAsset(49704, Guid.Empty, 49568, defaultAmmo: 32, defaultFiremode: FiremodeAuto));
+
+            var coordinator = new VehicleMultiWeaponCoordinator(config, repo, adapter, host);
+
+            // 1. M1A2 SEP Abrams (19002) Commander Seat 2 (F3): M2HB .50cal (34703 Auto) <-> M257 Smoke (31019 Semi)
+            var abrams = new FakeVehicle(1900201, M1A2AbramsId, M1A2AbramsGuid);
+            abrams.Seats[0] = new FakeVehicleSeat(0, 0, Array.Empty<byte>());
+            abrams.Seats[1] = new FakeVehicleSeat(1, 19993, FakeWeaponAsset.CreateWeaponState(49539, 20, FiremodeSemi));
+            abrams.Seats[2] = new FakeVehicleSeat(2, 34703, FakeWeaponAsset.CreateWeaponState(49542, 100, FiremodeAuto));
+            adapter.AddVehicle(abrams);
+
+            var cmdr = adapter.AddPlayer(CommanderA);
+            adapter.SimulateVanillaEnterSeat(CommanderA, 1900201, 2);
+            coordinator.OnPassengerEntered(CommanderA, 1900201, M1A2AbramsId, M1A2AbramsGuid, 2);
+            AssertEx.Equal((ushort)34703, cmdr.EquippedItemId, "Abrams F3 commander starts on M2HB (34703)");
+            cmdr.EquipmentState[10] = 84;
+            coordinator.OnFixedTick(0.02f);
+
+            // V #1 (34703 Auto -> Semi) -> M257 Smoke (31019 Semi)
+            adapter.NowMilliseconds += 600;
+            adapter.SimulatePressV(CommanderA, newFiremode: FiremodeSemi);
+            coordinator.OnFixedTick(0.02f);
+            AssertEx.Equal((ushort)31019, cmdr.EquippedItemId, "Abrams F3 V #1 switches to M257 Smoke (31019)");
+            AssertEx.Equal(FiremodeSemi, cmdr.EquipmentState[11], "Abrams M257 Smoke enforced SEMI");
+            cmdr.EquipmentState[10] = 4;
+            coordinator.OnFixedTick(0.02f);
+
+            // V #2 (31019 Semi -> Auto) -> back to M2HB (34703 Auto) with 84 rounds preserved
+            adapter.NowMilliseconds += 600;
+            adapter.SimulatePressV(CommanderA, newFiremode: FiremodeAuto);
+            coordinator.OnFixedTick(0.02f);
+            AssertEx.Equal((ushort)34703, cmdr.EquippedItemId, "Abrams F3 V #2 switches back to M2HB (34703)");
+            AssertEx.Equal(FiremodeAuto, cmdr.EquipmentState[11], "Abrams M2HB enforced AUTO");
+            AssertEx.Equal((byte)84, cmdr.EquipmentState[10], "Abrams M2HB preserved 84 rounds");
+
+            // 2. M1117 ASV (33043) Gunner Seat 1 (F2): Mk19 40mm (49704 Auto) <-> open M2HB .50cal (49712 Auto)
+            var m1117 = new FakeVehicle(3304301, M1117AsvId, M1117AsvGuid);
+            m1117.Seats[0] = new FakeVehicleSeat(0, 0, Array.Empty<byte>());
+            m1117.Seats[1] = new FakeVehicleSeat(1, 49704, FakeWeaponAsset.CreateWeaponState(49568, 32, FiremodeAuto));
+            adapter.AddVehicle(m1117);
+
+            var gunner = adapter.AddPlayer(GunnerA);
+            adapter.SimulateVanillaEnterSeat(GunnerA, 3304301, 1);
+            coordinator.OnPassengerEntered(GunnerA, 3304301, M1117AsvId, M1117AsvGuid, 1);
+            AssertEx.Equal((ushort)49704, gunner.EquippedItemId, "M1117 gunner starts on Mk19 (49704)");
+            gunner.EquipmentState[10] = 21;
+            coordinator.OnFixedTick(0.02f);
+
+            adapter.NowMilliseconds += 600;
+            adapter.SimulatePressV(GunnerA, newFiremode: FiremodeSemi);
+            coordinator.OnFixedTick(0.02f);
+            AssertEx.Equal((ushort)49712, gunner.EquippedItemId, "M1117 V #1 switches to open M2HB (49712)");
+            AssertEx.Equal(FiremodeAuto, gunner.EquipmentState[11], "M1117 M2HB enforced AUTO");
+            gunner.EquipmentState[10] = 73;
+            coordinator.OnFixedTick(0.02f);
+
+            adapter.NowMilliseconds += 600;
+            adapter.SimulatePressV(GunnerA, newFiremode: FiremodeSemi);
+            coordinator.OnFixedTick(0.02f);
+            AssertEx.Equal((ushort)49704, gunner.EquippedItemId, "M1117 V #2 switches cleanly back to Mk19 (49704)");
+            AssertEx.Equal((byte)21, gunner.EquipmentState[10], "M1117 Mk19 preserved 21 grenades");
         }
     }
 }

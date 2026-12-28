@@ -24,6 +24,7 @@ namespace GreenZone.ModExtensions.Tests
             TestReadOnlyExportDoesNotEraseLivingVehicleStateOnAbortedPark();
             TestCorruptJsonMismatchedProfileAndInvalidSlotsIgnoredSafely();
             TestVehicleStateExtensionRegistryRegisterUnregisterAndSnapshotIsolation();
+            TestAstraA6AndA7_LegacyV1VirtualGarageBradleyLinebackerRemapAndImmediateFlush();
         }
 
         private static (FakeTurretEquipmentAdapter Adapter, VehicleWeaponStateRepository Repo, VehicleMultiWeaponCoordinator Coordinator, RecordingHost Host)
@@ -96,13 +97,15 @@ namespace GreenZone.ModExtensions.Tests
             // Independently verify JSON schema via System.Text.Json (keyed by seatIndex=1, NOT turret index 0).
             using (var doc = JsonDocument.Parse(Encoding.UTF8.GetString(payload)))
             {
-                AssertEx.Equal(1, doc.RootElement.GetProperty("version").GetInt32(), "payload version == 1");
+                AssertEx.Equal(VehicleMultiWeaponCoordinator.ExportPayloadVersion, doc.RootElement.GetProperty("version").GetInt32(), "payload version == 2");
                 var seats = doc.RootElement.GetProperty("seats");
                 AssertEx.Equal(1, seats.GetArrayLength(), "exactly 1 seat exported");
                 var seat = seats[0];
                 AssertEx.Equal(1, seat.GetProperty("seatIndex").GetInt32(), "seatIndex must be 1 (not turret array index 0)");
                 AssertEx.Equal("brdm2_gunner", seat.GetProperty("profileId").GetString(), "profileId preserved");
                 AssertEx.Equal(1, seat.GetProperty("activeSlotIndex").GetInt32(), "activeSlotIndex == 1 preserved");
+                AssertEx.Equal("coax_pkt", seat.GetProperty("activeSlotKey").GetString(), "activeSlotKey == coax_pkt persisted");
+                AssertEx.Equal(49410, seat.GetProperty("activeItemId").GetInt32(), "activeItemId == 49410 persisted");
                 var pktB64 = seat.GetProperty("secondarySlots").GetProperty("coax_pkt").GetString();
                 var pktBytes = Convert.FromBase64String(pktB64!);
                 AssertEx.Equal((ushort)49421, BitConverter.ToUInt16(pktBytes, 8), "exported PKT mag ID preserved");
@@ -550,6 +553,74 @@ namespace GreenZone.ModExtensions.Tests
                 GreenZoneVehicleStateExtensionRegistry.Unregister(extB);
                 GreenZoneVehicleStateExtensionRegistry.Unregister(extAReloaded);
             }
+        }
+
+        private static void TestAstraA6AndA7_LegacyV1VirtualGarageBradleyLinebackerRemapAndImmediateFlush()
+        {
+            using var temp = new TempDirectoryScope("ext-a6-a7");
+            var host = new RecordingHost(temp.DirectoryPath);
+            var config = VehicleMultiWeaponConfig.CreateDefault();
+            var repo = new VehicleWeaponStateRepository(temp.DirectoryPath);
+            repo.Load(host);
+
+            var adapter = new FakeTurretEquipmentAdapter();
+            adapter.RegisterAsset(new FakeWeaponAsset(13940, Guid.Empty, defaultMagazineId: 13941, defaultAmmo: 100, defaultFiremode: 2)); // M242
+            adapter.RegisterAsset(new FakeWeaponAsset(49713, Guid.Empty, defaultMagazineId: 49576, defaultAmmo: 200, defaultFiremode: 2)); // M240C coax (digital 3.5x)
+            adapter.RegisterAsset(new FakeWeaponAsset(24304, Guid.Empty, defaultMagazineId: 24305, defaultAmmo: 2, defaultFiremode: 1));   // TOW-2
+            adapter.RegisterAsset(new FakeWeaponAsset(31014, Guid.Empty, defaultMagazineId: 31015, defaultAmmo: 4, defaultFiremode: 1));   // Stinger
+            var coordinator = new VehicleMultiWeaponCoordinator(config, repo, adapter, host);
+
+            var bradleyGuid = Guid.Parse("a66d7b95dd204953a0d0f7e5012a2ffe");
+            var linebackerGuid = Guid.Parse("c320f8f5e41c4f6d9addb1a4f8849066");
+
+            var bradley = new FakeVehicle(7101, 19001, bradleyGuid);
+            bradley.Seats[1] = new FakeVehicleSeat(1, 13940, FakeWeaponAsset.CreateWeaponState(13941, 80, firemode: 2));
+            adapter.AddVehicle(bradley);
+
+            var linebacker = new FakeVehicle(7102, 47730, linebackerGuid);
+            linebacker.Seats[1] = new FakeVehicleSeat(1, 13940, FakeWeaponAsset.CreateWeaponState(13941, 90, firemode: 2));
+            adapter.AddVehicle(linebacker);
+
+            // Legacy v1 VirtualGarage payloads saved before coax_m240c was inserted at slot 1!
+            var towStateB64 = Convert.ToBase64String(FakeWeaponAsset.CreateWeaponState(24305, ammo: 1, firemode: 1));
+            var v1BradleyPayload = Encoding.UTF8.GetBytes(
+                $"{{\"version\":1,\"seats\":[{{\"seatIndex\":1,\"profileId\":\"m2a3_bradley_gunner\",\"activeSlotIndex\":1,\"secondarySlots\":{{\"bgm71_tow2\":\"{towStateB64}\"}}}}]}}");
+
+            var stingerStateB64 = Convert.ToBase64String(FakeWeaponAsset.CreateWeaponState(31015, ammo: 3, firemode: 1));
+            var v1LinebackerPayload = Encoding.UTF8.GetBytes(
+                $"{{\"version\":1,\"seats\":[{{\"seatIndex\":1,\"profileId\":\"m6_linebacker_gunner\",\"activeSlotIndex\":1,\"secondarySlots\":{{\"fim92_stinger\":\"{stingerStateB64}\"}}}}]}}");
+
+            coordinator.ImportVehicleStateJson(7101, 19001, bradleyGuid, v1BradleyPayload);
+            // A7: ImportVehicleStateJson flushes immediately to disk without waiting 5s debounce!
+            AssertEx.Require(!repo.IsDirty && System.IO.File.Exists(repo.StateFilePath),
+                "A7: ImportVehicleStateJson flushes repository immediately to disk");
+
+            coordinator.ImportVehicleStateJson(7102, 47730, linebackerGuid, v1LinebackerPayload);
+
+            var pA = adapter.AddPlayer(PlayerA);
+            adapter.SimulateVanillaEnterSeat(PlayerA, 7101, 1);
+            coordinator.OnPassengerEntered(PlayerA, 7101, 19001, bradleyGuid, 1);
+            AssertEx.Equal((ushort)24304, pA.EquippedItemId,
+                "A6: Legacy v1 VirtualGarage Bradley activeSlotIndex=1 remaps to TOW-2 (24304, slot 2), NOT M240C");
+            AssertEx.Equal((byte)1, pA.EquipmentState[10], "A6: Legacy Bradley TOW-2 1-missile ammo preserved");
+
+            var pB = adapter.AddPlayer(PlayerB);
+            adapter.SimulateVanillaEnterSeat(PlayerB, 7102, 1);
+            coordinator.OnPassengerEntered(PlayerB, 7102, 47730, linebackerGuid, 1);
+            AssertEx.Equal((ushort)31014, pB.EquippedItemId,
+                "A6: Legacy v1 VirtualGarage Linebacker activeSlotIndex=1 remaps to Stinger (31014, slot 2), NOT M240C");
+            AssertEx.Equal((byte)3, pB.EquipmentState[10], "A6: Legacy Linebacker Stinger 3-missile ammo preserved");
+
+            // A7: ExportVehicleStateJson and OnVehicleDestroyed also flush immediately to disk!
+            pA.EquipmentState[10] = 0;
+            var exportedV2 = coordinator.ExportVehicleStateJson(7101, 19001, bradleyGuid);
+            AssertEx.Require(exportedV2 != null && !repo.IsDirty, "A7: ExportVehicleStateJson flushes seated gunner state immediately");
+
+            coordinator.OnVehicleDestroyed(7101);
+            AssertEx.Require(!repo.IsDirty, "A7: OnVehicleDestroyed flushes vehicle removal immediately to disk");
+            var repoAfterDestroy = new VehicleWeaponStateRepository(temp.DirectoryPath);
+            repoAfterDestroy.Load(host);
+            AssertEx.Equal(1, repoAfterDestroy.SeatRecordCount, "A7: Destroyed vehicle 7101 absent on fresh disk reload (only 7102 remains)");
         }
 
         private static bool ContainsReference(IReadOnlyList<IVehicleStateExtension> list, IVehicleStateExtension target)

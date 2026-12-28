@@ -127,6 +127,12 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         byte[] GetPassengerState(uint vehicleInstanceId, byte seatIndex);
 
         /// <summary>
+        /// Returns the vehicle asset's stock turret <c>ItemAsset.id</c> for <paramref name="seatIndex"/>
+        /// (<c>passenger.turret.itemID</c>), or <c>0</c> if the seat has no turret or cannot be read.
+        /// </summary>
+        ushort GetStockTurretItemId(uint vehicleInstanceId, byte seatIndex);
+
+        /// <summary>
         /// Synchronizes slot 0 state back into vanilla <c>Passenger.state</c>.
         /// Must never be invoked with secondary slot (<c>1..N</c>) state.
         /// </summary>

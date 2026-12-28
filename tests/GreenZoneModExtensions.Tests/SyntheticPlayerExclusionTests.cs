@@ -179,15 +179,22 @@ namespace GreenZone.ModExtensions.Tests
             AssertEx.Require(guardSource.Contains("SyntheticPlayerFilterPolicy", StringComparison.Ordinal),
                 "SyntheticPlayerGuard must reuse shared SyntheticPlayerFilterPolicy");
 
-            // 2. Every Unturned-facing module and adapter must enforce SyntheticPlayerGuard
-            var requiredGuardFiles = new[]
-            {
-                Path.Combine(srcRoot, "Modules", "VehicleMultiWeapon", "VehicleMultiWeaponModule.cs"),
-                Path.Combine(srcRoot, "Modules", "VehicleMultiWeapon", "UnturnedTurretEquipmentAdapter.cs"),
-                Path.Combine(srcRoot, "Modules", "UnderbarrelLauncher", "UnturnedPlayerWeaponInventoryAdapter.cs"),
-                Path.Combine(srcRoot, "Modules", "RetractableTurretHatch", "RetractableTurretHatchModule.cs"),
-                Path.Combine(srcRoot, "Modules", "RetractableTurretHatch", "UnturnedRetractableHatchVehicleAdapter.cs"),
-            };
+            // 2. Dynamically scan EVERY player-facing *Module.cs, Unturned*Adapter.cs, and CommandGzKey.cs to enforce SyntheticPlayerGuard (P1-1)
+            var modulesRoot = Path.Combine(srcRoot, "Modules");
+            var playerApiPattern = new Regex(@"\b(SteamPlayer|PlayerTool|UnturnedPlayer|CSteamID|Provider\.clients|PlayerLife|DamagePlayerParameters)\b", RegexOptions.CultureInvariant);
+            var requiredGuardFiles = Directory.GetFiles(modulesRoot, "*.cs", SearchOption.AllDirectories)
+                .Where(f =>
+                {
+                    var fn = Path.GetFileName(f);
+                    return (fn.EndsWith("Module.cs", StringComparison.Ordinal) ||
+                            (fn.StartsWith("Unturned", StringComparison.Ordinal) && fn.EndsWith("Adapter.cs", StringComparison.Ordinal))) &&
+                           playerApiPattern.IsMatch(File.ReadAllText(f));
+                })
+                .Append(Path.Combine(srcRoot, "Core", "CommandGzKey.cs"))
+                .Append(Path.Combine(srcRoot, "Core", "CommandGzModExt.cs"))
+                .ToArray();
+
+            AssertEx.Require(requiredGuardFiles.Length >= 10, $"Expected >= 10 player-facing module/adapter files scanned (actual={requiredGuardFiles.Length})");
 
             foreach (var file in requiredGuardFiles)
             {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Rocket.API;
 using Rocket.Unturned.Chat;
+using Rocket.Unturned.Player;
 using UnityEngine;
 
 namespace GreenZone.ModExtensions.Core
@@ -31,6 +32,11 @@ namespace GreenZone.ModExtensions.Core
         {
             try
             {
+                if (caller is UnturnedPlayer uPlayer && SyntheticPlayerGuard.ShouldExclude(uPlayer.CSteamID))
+                {
+                    return;
+                }
+
                 if (caller != null && !(caller is ConsolePlayer) && !caller.HasPermission(ReloadPermission))
                 {
                     SendReply(caller, "You do not have permission to manage GreenZoneModExtensions.", Color.red);

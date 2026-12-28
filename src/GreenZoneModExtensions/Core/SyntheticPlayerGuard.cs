@@ -135,6 +135,66 @@ namespace GreenZone.ModExtensions.Core
             return true;
         }
 
+        /// <summary>
+        /// Resolves any live <see cref="Player"/> (real human OR server-simulated PvE bot) to its
+        /// non-zero SteamID for server-authoritative gameplay pipelines (e.g. GuidedOrdnance).
+        /// Never use this for client-targeted RPCs/UI/HUD/audio/chat — use <see cref="ShouldExclude"/>
+        /// or <see cref="TryResolveRealPlayer"/> there.
+        /// </summary>
+        internal static bool TryResolvePlayerOrBot(Player gamePlayer, out ulong steamId)
+        {
+            steamId = 0UL;
+            if (gamePlayer == null)
+            {
+                return false;
+            }
+
+            var owner = TryGetOwner(gamePlayer);
+            if (owner is null)
+            {
+                return false;
+            }
+
+            return TryResolvePlayerOrBot(owner, out steamId, out _);
+        }
+
+        /// <summary>
+        /// Resolves any live <see cref="SteamPlayer"/> (real human OR server-simulated PvE bot,
+        /// including anonymous SteamIDs or null/loopback transports) for server-authoritative gameplay.
+        /// </summary>
+        internal static bool TryResolvePlayerOrBot(SteamPlayer client, out ulong steamId, out Player gamePlayer)
+        {
+            steamId = 0UL;
+            gamePlayer = null;
+
+            if (client is null)
+            {
+                return false;
+            }
+
+            var playerId = client.playerID;
+            if (ReferenceEquals(playerId, null))
+            {
+                return false;
+            }
+
+            var candidateSteamId = playerId.steamID.m_SteamID;
+            if (candidateSteamId == 0UL)
+            {
+                return false;
+            }
+
+            var player = client.player;
+            if (player == null)
+            {
+                return false;
+            }
+
+            steamId = candidateSteamId;
+            gamePlayer = player;
+            return true;
+        }
+
         internal static bool TryFindRealPlayer(ulong steamId, out Player player)
         {
             player = null;

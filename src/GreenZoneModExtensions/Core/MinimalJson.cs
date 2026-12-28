@@ -290,15 +290,25 @@ namespace GreenZone.ModExtensions.Core
                 Directory.CreateDirectory(directory);
             }
 
-            var tempPath = filePath + ".tmp";
-            File.WriteAllText(tempPath, content ?? string.Empty, Utf8NoBom);
-            if (File.Exists(filePath))
+            var tempPath = $"{filePath}.{Guid.NewGuid():N}.tmp";
+            try
             {
-                File.Replace(tempPath, filePath, destinationBackupFileName: null);
+                File.WriteAllText(tempPath, content ?? string.Empty, Utf8NoBom);
+                if (File.Exists(filePath))
+                {
+                    File.Replace(tempPath, filePath, destinationBackupFileName: null);
+                }
+                else
+                {
+                    File.Move(tempPath, filePath);
+                }
             }
-            else
+            finally
             {
-                File.Move(tempPath, filePath);
+                if (File.Exists(tempPath))
+                {
+                    try { File.Delete(tempPath); } catch { /* best-effort cleanup */ }
+                }
             }
         }
 

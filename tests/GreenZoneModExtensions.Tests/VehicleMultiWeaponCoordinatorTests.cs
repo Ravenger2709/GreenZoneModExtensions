@@ -25,9 +25,13 @@ namespace GreenZone.ModExtensions.Tests
             TestDeathAndDisconnectPreserveSecondaryAmmo();
             TestVehicleExplosionDestructionAndPeriodicOrphanGc();
             TestHotReloadReconcilesSeatedGunnerWithoutRedundantEquip();
+            TestHotReloadFallbackFromRemovedSecondarySlotPreservesVanillaPassengerState();
             TestMissingSecondaryAssetFailsSafely();
             TestMultipleVehicleInstancesAreStrictlyIsolated();
             TestUnconfiguredSeatNullPlayerRemovalAndStaleOccupantReplacement();
+            TestAstraP03_MissingIntermediateSlotSkipsToNextValidWeapon();
+            TestAstraA6_LegacyV1StateFileBradleyRemapsSlot1ToTow2();
+            TestAstraA7_SustainedEquipMismatchRecoversWithoutCorruptingPassengerState();
         }
 
         private static (FakeTurretEquipmentAdapter Adapter, VehicleWeaponStateRepository Repo, VehicleMultiWeaponCoordinator Coordinator, RecordingHost Host)
@@ -418,6 +422,177 @@ namespace GreenZone.ModExtensions.Tests
             AssertEx.Equal((ushort)15455, player.EquippedItemId, "Seat 2 now active with stock 2A42");
         }
 
+        private static void TestHotReloadFallbackFromRemovedSecondarySlotPreservesVanillaPassengerState()
+        {
+            using var temp = new TempDirectoryScope("reload-fallback-p1-7");
+            var threeSlotConfig = new VehicleMultiWeaponConfig
+            {
+                Profiles =
+                {
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "brdm2_gunner",
+                        Enabled = true,
+                        VehicleId = 4401,
+                        VehicleGuid = BrdmGuid.ToString("N"),
+                        SeatIndex = 1,
+                        Weapons =
+                        {
+                            new WeaponSlotConfig { SlotKey = "kpvt", ItemId = 12345, DefaultFiremode = 2 },
+                            new WeaponSlotConfig { SlotKey = "coax_aux", ItemId = 49411, DefaultFiremode = 2 },
+                            new WeaponSlotConfig { SlotKey = "coax_pkt", ItemId = 49410, DefaultFiremode = 2 }
+                        }
+                    }
+                }
+            };
+            var (adapter, repo, coordinator, host) = CreateStandardHarness(temp.DirectoryPath, threeSlotConfig);
+            adapter.RegisterAsset(new FakeWeaponAsset(49411, Guid.Empty, defaultMagazineId: 49420, defaultAmmo: 250, defaultFiremode: 2));
+
+            var brdm = new FakeVehicle(405, 4401, BrdmGuid);
+            brdm.Seats[1] = new FakeVehicleSeat(1, 12345, FakeWeaponAsset.CreateWeaponState(12346, 47)); // KPVT stock
+            adapter.AddVehicle(brdm);
+
+            var player = adapter.AddPlayer(PlayerA);
+            adapter.SimulateVanillaEnterSeat(PlayerA, 405, 1);
+            coordinator.OnPassengerEntered(PlayerA, 405, 4401, BrdmGuid, 1);
+
+            // Switch twice to Slot 2 PKT (49410, mag=49420, ammo=211)
+            adapter.SimulatePressV(PlayerA, 1);
+            coordinator.OnFixedTick(0.02f);
+            adapter.NowMilliseconds += 600;
+            adapter.SimulatePressV(PlayerA, 1);
+            coordinator.OnFixedTick(0.02f);
+            AssertEx.Equal((ushort)49410, player.EquippedItemId, "Switched to Slot 2 PKT");
+            player.EquipmentState[10] = 211;
+            coordinator.Shutdown();
+
+            // Reload with config where Slot 2 was removed (2 slots remain; player still holds 49410 in hands!)
+            var reducedConfig = new VehicleMultiWeaponConfig
+            {
+                Profiles =
+                {
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "brdm2_gunner",
+                        Enabled = true,
+                        VehicleId = 4401,
+                        VehicleGuid = BrdmGuid.ToString("N"),
+                        SeatIndex = 1,
+                        Weapons =
+                        {
+                            new WeaponSlotConfig { SlotKey = "kpvt", ItemId = 12345, DefaultFiremode = 2 },
+                            new WeaponSlotConfig { SlotKey = "coax_aux", ItemId = 49411, DefaultFiremode = 2 }
+                        }
+                    }
+                }
+            };
+            var repo2 = new VehicleWeaponStateRepository(temp.DirectoryPath);
+            repo2.Load(host);
+            var coord2 = new VehicleMultiWeaponCoordinator(reducedConfig, repo2, adapter, host);
+            coord2.OnPassengerEntered(PlayerA, 405, 4401, BrdmGuid, 1);
+            coord2.OnFixedTick(0.02f);
+
+            // P1-7: Must re-equip Slot 0 (12345) from PassengerState, NOT overwrite PassengerState with PKT (49420 / 211)!
+            AssertEx.Equal((ushort)12345, player.EquippedItemId, "P1-7: Fallback re-equips Slot 0 KPVT");
+            AssertEx.Equal((ushort)12346, BitConverter.ToUInt16(brdm.Seats[1].PassengerState, 8), "P1-7: Vanilla Passenger.state magazine stays KPVT 12346");
+            AssertEx.Equal((byte)47, brdm.Seats[1].PassengerState[10], "P1-7: Vanilla Passenger.state ammo stays 47");
+            coord2.Shutdown();
+
+            var repo3 = new VehicleWeaponStateRepository(temp.DirectoryPath);
+            repo3.Load(host);
+            AssertEx.Require(!repo3.TryGetActiveSlotIndex(new VehicleSeatKey(405, 1), out var savedIdx) || savedIdx == 0,
+                "P1-7: Persisted active slot index reset to 0 after reload fallback");
+
+            // P1-D: Unresolved Slot 0 asset MUST NOT attach secondary weapon bytes as Slot 0!
+            var unresolvableSlot0Config = new VehicleMultiWeaponConfig
+            {
+                Profiles =
+                {
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "bad_slot0",
+                        Enabled = true,
+                        VehicleId = 4401,
+                        SeatIndex = 1,
+                        Weapons =
+                        {
+                            new WeaponSlotConfig { SlotKey = "missing_primary", ItemId = 59999, DefaultFiremode = 2 },
+                            new WeaponSlotConfig { SlotKey = "coax_pkt", ItemId = 49410, DefaultFiremode = 2 }
+                        }
+                    }
+                }
+            };
+            player.EquippedItemId = 49410;
+            player.EquipmentState = FakeWeaponAsset.CreateWeaponState(49420, 199);
+            var coordBad = new VehicleMultiWeaponCoordinator(unresolvableSlot0Config, repo3, adapter, host);
+            coordBad.OnPassengerEntered(PlayerA, 405, 4401, BrdmGuid, 1);
+            coordBad.OnFixedTick(0.02f);
+            AssertEx.Equal(0, coordBad.ActiveGunnerCount, "P1-D: Unresolved Slot 0 refuses to attach session");
+            AssertEx.Equal((ushort)12346, BitConverter.ToUInt16(brdm.Seats[1].PassengerState, 8), "P1-D: Passenger.state magazine completely uncorrupted");
+            AssertEx.Equal((byte)47, brdm.Seats[1].PassengerState[10], "P1-D: Passenger.state ammo completely uncorrupted");
+
+            // P1-D: Malformed weapons[0] in JSON rejects profile entirely instead of promoting weapons[1] to Slot 0!
+            var malformedJson =
+                "{\n" +
+                $"  \"schemaVersion\": {VehicleMultiWeaponConfig.CurrentSchemaVersion},\n" +
+                "  \"profiles\": [\n" +
+                "    {\n" +
+                "      \"profileId\": \"broken_primary\",\n" +
+                "      \"enabled\": true,\n" +
+                "      \"vehicleId\": 4401,\n" +
+                "      \"seatIndex\": 1,\n" +
+                "      \"weapons\": [\n" +
+                "        {\"slotKey\": \"bad\", \"itemId\": 0},\n" +
+                "        {\"slotKey\": \"pkt\", \"itemId\": 49410},\n" +
+                "        {\"slotKey\": \"ags\", \"itemId\": 49418}\n" +
+                "      ]\n" +
+                "    }\n" +
+                "  ]\n" +
+                "}\n";
+            using var badCfgTemp = new TempDirectoryScope("malformed-primary-slot");
+            var badStore = new VehicleMultiWeaponConfigStore(badCfgTemp.DirectoryPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(badStore.ConfigFilePath)!);
+            File.WriteAllText(badStore.ConfigFilePath, malformedJson);
+            var parsedMalformed = badStore.LoadOrCreate(host);
+            AssertEx.Equal(0, parsedMalformed.Profiles.Count, "P1-D: Malformed weapons[0] rejects entire profile without promoting secondary to Slot 0");
+
+            // P1-D residual: Misconfigured Slot 0 pointing at a VALID existing secondary weapon (49410 PKT instead of stock 12345 KPVT)
+            // MUST be rejected on BOTH primary entry and persisted-secondary entry, leaving Passenger.state completely untouched!
+            var mismatchedSlot0Config = new VehicleMultiWeaponConfig
+            {
+                Profiles =
+                {
+                    new VehicleWeaponProfileConfig
+                    {
+                        ProfileId = "mismatched_slot0",
+                        Enabled = true,
+                        VehicleId = 4401,
+                        VehicleGuid = BrdmGuid.ToString("N"),
+                        SeatIndex = 1,
+                        Weapons =
+                        {
+                            new WeaponSlotConfig { SlotKey = "wrong_primary_pkt", ItemId = 49410, DefaultFiremode = 2 },
+                            new WeaponSlotConfig { SlotKey = "aux", ItemId = 49411, DefaultFiremode = 2 }
+                        }
+                    }
+                }
+            };
+            player.EquippedItemId = 49410;
+            player.EquipmentState = FakeWeaponAsset.CreateWeaponState(49420, 177);
+            var coordMismatch1 = new VehicleMultiWeaponCoordinator(mismatchedSlot0Config, repo3, adapter, host);
+            coordMismatch1.OnPassengerEntered(PlayerA, 405, 4401, BrdmGuid, 1);
+            coordMismatch1.OnFixedTick(0.02f);
+            AssertEx.Equal(0, coordMismatch1.ActiveGunnerCount, "P1-D residual: Mismatched Slot 0 refused on primary entry");
+            AssertEx.Equal((ushort)12346, BitConverter.ToUInt16(brdm.Seats[1].PassengerState, 8), "P1-D residual: Passenger.state mag untouched");
+            AssertEx.Equal((byte)47, brdm.Seats[1].PassengerState[10], "P1-D residual: Passenger.state ammo untouched");
+
+            // Also reject when persisted active slot index is 1 (secondary)!
+            repo3.SetActiveSlotIndex(new VehicleSeatKey(405, 1), "mismatched_slot0", 1);
+            var coordMismatch2 = new VehicleMultiWeaponCoordinator(mismatchedSlot0Config, repo3, adapter, host);
+            coordMismatch2.OnPassengerEntered(PlayerA, 405, 4401, BrdmGuid, 1);
+            AssertEx.Equal(0, coordMismatch2.ActiveGunnerCount, "P1-D residual: Mismatched Slot 0 also refused on persisted secondary entry");
+        }
+
         private static void TestDeathAndDisconnectPreserveSecondaryAmmo()
         {
             using var temp = new TempDirectoryScope("death-disconnect");
@@ -649,6 +824,134 @@ namespace GreenZone.ModExtensions.Tests
             AssertEx.Equal((ushort)12345, pB.EquippedItemId, "null passenger.state recovers cleanly via CreateDefaultWeaponState for Slot 0");
             AssertEx.Require(brdm.Seats[1].PassengerState != null && brdm.Seats[1].PassengerState.Length >= 18, "passenger.state restored for Slot 0");
             AssertEx.Equal((byte)50, brdm.Seats[1].PassengerState[10], "recovered Slot 0 has default 50 KPVT ammo");
+        }
+
+        private static void TestAstraP03_MissingIntermediateSlotSkipsToNextValidWeapon()
+        {
+            using var temp = new TempDirectoryScope("vmw-p03-skip");
+            var (adapter, _, coordinator, host) = CreateStandardHarness(temp.DirectoryPath);
+            // Register Bradley M242 (slot 0) and TOW-2 (slot 2), intentionally LEAVING M240C (49708, slot 1) unregistered!
+            adapter.RegisterAsset(new FakeWeaponAsset(13940, Guid.Empty, defaultMagazineId: 13941, defaultAmmo: 100, defaultFiremode: 2));
+            adapter.RegisterAsset(new FakeWeaponAsset(24304, Guid.Empty, defaultMagazineId: 24305, defaultAmmo: 2, defaultFiremode: 1));
+
+            var bradleyGuid = Guid.Parse("a66d7b95dd204953a0d0f7e5012a2ffe");
+            var bradley = new FakeVehicle(8801, 19001, bradleyGuid);
+            bradley.Seats[1] = new FakeVehicleSeat(1, 13940, FakeWeaponAsset.CreateWeaponState(13941, 88, firemode: 2));
+            adapter.AddVehicle(bradley);
+            var gunner = adapter.AddPlayer(PlayerA);
+
+            adapter.SimulateVanillaEnterSeat(PlayerA, 8801, 1);
+            coordinator.OnPassengerEntered(PlayerA, 8801, 19001, bradleyGuid, 1);
+            AssertEx.Equal((ushort)13940, gunner.EquippedItemId, "Bradley starts on 25mm M242");
+
+            // Press V -> MUST skip missing slot 1 (49708 M240C) and cleanly reach slot 2 (24304 TOW-2)!
+            adapter.SimulatePressV(PlayerA, 1);
+            coordinator.OnFixedTick(0.02f);
+            AssertEx.Equal((ushort)24304, gunner.EquippedItemId,
+                "P0-3 CRITICAL: Missing intermediate slot 1 (49708) skipped; V-switch reaches TOW-2 (24304)!");
+            AssertEx.Equal((byte)2, gunner.EquipmentState[10], "TOW-2 initialized with 2 missiles");
+
+            // Press V again -> wraps cleanly back to slot 0 (13940 M242) with 88 rounds intact!
+            adapter.NowMilliseconds += 600;
+            adapter.SimulatePressV(PlayerA, 2);
+            coordinator.OnFixedTick(0.02f);
+            AssertEx.Equal((ushort)13940, gunner.EquippedItemId, "Second V press returns cleanly to 25mm M242 (13940)");
+            AssertEx.Equal((byte)88, gunner.EquipmentState[10], "M242 ammo preserved across skip-cycle");
+            AssertEx.Require(host.Warnings.Count == 1, "Missing 49708 logged once cleanly");
+        }
+
+        private static void TestAstraA6_LegacyV1StateFileBradleyRemapsSlot1ToTow2()
+        {
+            using var temp = new TempDirectoryScope("vmw-a6-v1file");
+            var host = new RecordingHost(temp.DirectoryPath);
+            var repoPath = VehicleWeaponStateRepository.GetStatePath(temp.DirectoryPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(repoPath)!);
+
+            // Legacy v1 disk file written before coax_m240c was inserted at index 1!
+            var towB64 = Convert.ToBase64String(FakeWeaponAsset.CreateWeaponState(24305, ammo: 1, firemode: 1));
+            var legacyV1 =
+                "{\n" +
+                "  \"schemaVersion\": 1,\n" +
+                "  \"seats\": [\n" +
+                $"    {{\"vehicleInstanceId\": 8802, \"seatIndex\": 1, \"profileId\": \"m2a3_bradley_gunner\", \"activeSlotIndex\": 1, \"secondarySlots\": {{\"bgm71_tow2\": \"{towB64}\"}}}}\n" +
+                "  ]\n" +
+                "}\n";
+            File.WriteAllText(repoPath, legacyV1, System.Text.Encoding.UTF8);
+
+            var repo = new VehicleWeaponStateRepository(temp.DirectoryPath);
+            repo.Load(host);
+
+            var adapter = new FakeTurretEquipmentAdapter();
+            adapter.RegisterAsset(new FakeWeaponAsset(13940, Guid.Empty, defaultMagazineId: 13941, defaultAmmo: 100, defaultFiremode: 2));
+            adapter.RegisterAsset(new FakeWeaponAsset(49713, Guid.Empty, defaultMagazineId: 49576, defaultAmmo: 200, defaultFiremode: 2));
+            adapter.RegisterAsset(new FakeWeaponAsset(24304, Guid.Empty, defaultMagazineId: 24305, defaultAmmo: 2, defaultFiremode: 1));
+
+            var coordinator = new VehicleMultiWeaponCoordinator(VehicleMultiWeaponConfig.CreateDefault(), repo, adapter, host);
+            var bradleyGuid = Guid.Parse("a66d7b95dd204953a0d0f7e5012a2ffe");
+            var bradley = new FakeVehicle(8802, 19001, bradleyGuid);
+            bradley.Seats[1] = new FakeVehicleSeat(1, 13940, FakeWeaponAsset.CreateWeaponState(13941, 75, firemode: 2));
+            adapter.AddVehicle(bradley);
+            var gunner = adapter.AddPlayer(PlayerA);
+
+            adapter.SimulateVanillaEnterSeat(PlayerA, 8802, 1);
+            coordinator.OnPassengerEntered(PlayerA, 8802, 19001, bradleyGuid, 1);
+
+            AssertEx.Equal((ushort)24304, gunner.EquippedItemId, "A6: Legacy v1 disk file activeSlotIndex=1 remaps to TOW-2 (24304), NOT M240C");
+            AssertEx.Equal((byte)1, gunner.EquipmentState[10], "A6: Legacy TOW-2 ammo restored");
+            AssertEx.Require(repo.TryGetActiveSlot(new VehicleSeatKey(8802, 1), out var idx, out var key, out var itemId, out var isLegacy),
+                "Upgraded active slot record readable");
+            AssertEx.Equal(2, idx, "Upgraded index == 2");
+            AssertEx.Equal("bgm71_tow2", key, "Upgraded slotKey == bgm71_tow2");
+            AssertEx.Equal((ushort)24304, itemId, "Upgraded itemId == 24304");
+            AssertEx.Require(!isLegacy, "Record upgraded out of legacy index-only mode");
+        }
+
+        private static void TestAstraA7_SustainedEquipMismatchRecoversWithoutCorruptingPassengerState()
+        {
+            using var temp = new TempDirectoryScope("vmw-a7-desync");
+            var (adapter, _, coordinator, host) = CreateStandardHarness(temp.DirectoryPath);
+
+            var brdm = CreateBrdm2(adapter, instanceId: 8803, kpvtAmmo: 44);
+            var gunner = adapter.AddPlayer(PlayerA);
+
+            adapter.SimulateVanillaEnterSeat(PlayerA, 8803, 1);
+            coordinator.OnPassengerEntered(PlayerA, 8803, 4401, BrdmGuid, 1);
+            adapter.SimulatePressV(PlayerA, 1);
+            coordinator.OnFixedTick(0.02f);
+            AssertEx.Equal((ushort)49410, gunner.EquippedItemId, "Switched to PKT");
+
+            // Simulate equip desync: live client/server equipment reverted to KPVT (12345) while session expects PKT (49410)!
+            gunner.EquippedItemId = 12345;
+            gunner.EquipmentState = FakeWeaponAsset.CreateWeaponState(12346, ammo: 44, firemode: 2);
+
+            // Within grace window (<600ms): does not abruptly detach or mutate yet.
+            coordinator.OnFixedTick(0.02f);
+            adapter.NowMilliseconds += 300;
+            coordinator.OnFixedTick(0.02f);
+            AssertEx.Equal(1, coordinator.ActiveGunnerCount, "Still tracked during grace window");
+
+            // Past grace window (>=600ms): re-syncs cleanly to actual slot 0 (12345 KPVT) so V-switch works again!
+            adapter.NowMilliseconds += 350;
+            coordinator.OnFixedTick(0.02f);
+            AssertEx.Equal(1, coordinator.ActiveGunnerCount, "A7: Session re-synced to actual slot 0");
+            AssertEx.Require(host.Warnings.Count >= 1, "A7: Desync recovery logged warning");
+
+            adapter.NowMilliseconds += 600;
+            adapter.SimulatePressV(PlayerA, 1);
+            coordinator.OnFixedTick(0.02f);
+            AssertEx.Equal((ushort)49410, gunner.EquippedItemId, "A7: V-switch works cleanly after desync recovery (no permanent lockup)");
+
+            // Now simulate sustained mismatch to an UNKNOWN weapon (9999) past 600ms -> MUST detach cleanly WITHOUT corrupting Passenger.state!
+            var savedKpvt = VehicleWeaponStateRepository.CloneBytes(brdm.Seats[1].PassengerState);
+            gunner.EquippedItemId = 9999;
+            gunner.EquipmentState = FakeWeaponAsset.CreateWeaponState(9998, ammo: 7, firemode: 1);
+            coordinator.OnFixedTick(0.02f);
+            adapter.NowMilliseconds += 650;
+            coordinator.OnFixedTick(0.02f);
+
+            AssertEx.Equal(0, coordinator.ActiveGunnerCount, "A7: Unknown weapon past grace window detaches cleanly");
+            AssertEx.BytesEqual(savedKpvt, brdm.Seats[1].PassengerState,
+                "A7 CRITICAL: Unknown weapon bytes NEVER overwrite vanilla Passenger.state");
         }
     }
 }

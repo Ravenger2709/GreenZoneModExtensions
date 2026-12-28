@@ -21,7 +21,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
         public const string StateFileName = "vehicle-multi-weapon-state.json";
 
         /// <summary>Current persisted state schema version.</summary>
-        public const int CurrentSchemaVersion = 1;
+        public const int CurrentSchemaVersion = 2;
 
         private readonly string stateFilePath;
         private readonly string moduleId;
@@ -74,6 +74,14 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                     throw new FormatException("State file root must be a JSON object.");
                 }
 
+                var loadedSchemaVersion = 1;
+                if (rootObj.TryGetValue("schemaVersion", out var schemaVal) &&
+                    schemaVal.TryGetInt32(out var parsedSchema) &&
+                    parsedSchema > 0)
+                {
+                    loadedSchemaVersion = parsedSchema;
+                }
+
                 if (!rootObj.TryGetValue("seats", out var seatsVal) || seatsVal.Kind == JsonValueKind.Null)
                 {
                     return;
@@ -115,6 +123,16 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                         activeSlotIndex = parsedSlot;
                     }
 
+                    var activeSlotKey = seatObj.TryGetValue("activeSlotKey", out var slotKeyVal) && slotKeyVal.Kind == JsonValueKind.String
+                        ? slotKeyVal.AsString()?.Trim() ?? string.Empty
+                        : string.Empty;
+
+                    ushort activeItemId = 0;
+                    if (seatObj.TryGetValue("activeItemId", out var itemIdVal) && itemIdVal.TryGetUInt16(out var parsedItemId))
+                    {
+                        activeItemId = parsedItemId;
+                    }
+
                     var secondarySlots = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
                     if (seatObj.TryGetValue("secondarySlots", out var slotsVal) && slotsVal.AsObject() != null)
                     {
@@ -145,13 +163,19 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                         }
                     }
 
-                    if (activeSlotIndex == 0 && secondarySlots.Count == 0)
+                    if (activeSlotIndex == 0 && string.IsNullOrEmpty(activeSlotKey) && secondarySlots.Count == 0)
                     {
                         continue;
                     }
 
                     var key = new VehicleSeatKey(vehicleInstanceId, seatIndex);
-                    records[key] = new SeatStateRecord(profileId, activeSlotIndex, secondarySlots);
+                    records[key] = new SeatStateRecord(
+                        profileId,
+                        activeSlotIndex,
+                        activeSlotKey,
+                        activeItemId,
+                        loadedSchemaVersion,
+                        secondarySlots);
                 }
 
                 host?.LogInfo(moduleId, $"Loaded persisted weapon state for {records.Count} vehicle seat(s).");
@@ -202,8 +226,48 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
             return false;
         }
 
+        /// <summary>
+        /// Tries to read full active weapon slot identity (<c>activeSlotIndex</c>, <c>activeSlotKey</c>, <c>activeItemId</c>)
+        /// for <paramref name="key"/>, indicating whether the entry originated from a legacy v1 index-only file.
+        /// </summary>
+        public bool TryGetActiveSlot(
+            VehicleSeatKey key,
+            out int activeSlotIndex,
+            out string activeSlotKey,
+            out ushort activeItemId,
+            out bool isLegacyIndexOnly)
+        {
+            if (records.TryGetValue(key, out var record))
+            {
+                activeSlotIndex = record.ActiveSlotIndex;
+                activeSlotKey = record.ActiveSlotKey ?? string.Empty;
+                activeItemId = record.ActiveItemId;
+                isLegacyIndexOnly = string.IsNullOrEmpty(activeSlotKey) &&
+                                    activeItemId == 0 &&
+                                    record.LoadedSchemaVersion < 2;
+                return true;
+            }
+
+            activeSlotIndex = 0;
+            activeSlotKey = string.Empty;
+            activeItemId = 0;
+            isLegacyIndexOnly = false;
+            return false;
+        }
+
         /// <summary>Updates the active weapon slot index for <paramref name="key"/>.</summary>
         public void SetActiveSlotIndex(VehicleSeatKey key, string profileId, int activeSlotIndex)
+        {
+            SetActiveSlot(key, profileId, activeSlotIndex, string.Empty, 0);
+        }
+
+        /// <summary>Updates active weapon slot index, stable <c>slotKey</c>, and resolved <c>itemId</c> for <paramref name="key"/>.</summary>
+        public void SetActiveSlot(
+            VehicleSeatKey key,
+            string profileId,
+            int activeSlotIndex,
+            string activeSlotKey,
+            ushort activeItemId)
         {
             if (key.VehicleInstanceId == 0)
             {
@@ -212,6 +276,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
             var normalizedSlot = Math.Max(0, activeSlotIndex);
             var normalizedProfile = profileId?.Trim() ?? string.Empty;
+            var normalizedSlotKey = activeSlotKey?.Trim() ?? string.Empty;
 
             if (!records.TryGetValue(key, out var record))
             {
@@ -220,17 +285,29 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                     return;
                 }
 
-                record = new SeatStateRecord(normalizedProfile, normalizedSlot, new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase));
+                record = new SeatStateRecord(
+                    normalizedProfile,
+                    normalizedSlot,
+                    normalizedSlotKey,
+                    activeItemId,
+                    CurrentSchemaVersion,
+                    new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase));
                 records[key] = record;
                 IsDirty = true;
                 return;
             }
 
             if (record.ActiveSlotIndex != normalizedSlot ||
+                !string.Equals(record.ActiveSlotKey, normalizedSlotKey, StringComparison.OrdinalIgnoreCase) ||
+                record.ActiveItemId != activeItemId ||
+                record.LoadedSchemaVersion < CurrentSchemaVersion ||
                 (!string.IsNullOrEmpty(normalizedProfile) &&
                  !string.Equals(record.ProfileId, normalizedProfile, StringComparison.Ordinal)))
             {
                 record.ActiveSlotIndex = normalizedSlot;
+                record.ActiveSlotKey = normalizedSlotKey;
+                record.ActiveItemId = activeItemId;
+                record.LoadedSchemaVersion = CurrentSchemaVersion;
                 if (!string.IsNullOrEmpty(normalizedProfile))
                 {
                     record.ProfileId = normalizedProfile;
@@ -280,7 +357,13 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
             if (!records.TryGetValue(key, out var record))
             {
-                record = new SeatStateRecord(normalizedProfile, 0, new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase));
+                record = new SeatStateRecord(
+                    normalizedProfile,
+                    0,
+                    string.Empty,
+                    0,
+                    CurrentSchemaVersion,
+                    new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase));
                 records[key] = record;
             }
 
@@ -360,7 +443,9 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                     key.SeatIndex,
                     record.ProfileId,
                     record.ActiveSlotIndex,
-                    secondaryCopy));
+                    secondaryCopy,
+                    record.ActiveSlotKey,
+                    record.ActiveItemId));
             }
 
             return snapshots.Count == 0
@@ -413,7 +498,12 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                     continue;
                 }
 
-                SetActiveSlotIndex(key, snapshot.ProfileId, snapshot.ActiveSlotIndex);
+                SetActiveSlot(
+                    key,
+                    snapshot.ProfileId,
+                    snapshot.ActiveSlotIndex,
+                    snapshot.ActiveSlotKey,
+                    snapshot.ActiveItemId);
                 importedSeats++;
             }
 
@@ -525,6 +615,8 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                 seatObj.Set("seatIndex", JsonValue.FromInteger(key.SeatIndex));
                 seatObj.Set("profileId", JsonValue.FromString(record.ProfileId ?? string.Empty));
                 seatObj.Set("activeSlotIndex", JsonValue.FromInteger(record.ActiveSlotIndex));
+                seatObj.Set("activeSlotKey", JsonValue.FromString(record.ActiveSlotKey ?? string.Empty));
+                seatObj.Set("activeItemId", JsonValue.FromInteger(record.ActiveItemId));
 
                 var slotsObj = new JsonObject();
                 var slotKeys = new List<string>(record.SecondarySlots.Keys);
@@ -584,16 +676,31 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
         private sealed class SeatStateRecord
         {
-            public SeatStateRecord(string profileId, int activeSlotIndex, Dictionary<string, byte[]> secondarySlots)
+            public SeatStateRecord(
+                string profileId,
+                int activeSlotIndex,
+                string activeSlotKey,
+                ushort activeItemId,
+                int loadedSchemaVersion,
+                Dictionary<string, byte[]> secondarySlots)
             {
                 ProfileId = profileId ?? string.Empty;
                 ActiveSlotIndex = activeSlotIndex;
+                ActiveSlotKey = activeSlotKey ?? string.Empty;
+                ActiveItemId = activeItemId;
+                LoadedSchemaVersion = loadedSchemaVersion > 0 ? loadedSchemaVersion : CurrentSchemaVersion;
                 SecondarySlots = secondarySlots ?? new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             }
 
             public string ProfileId { get; set; }
 
             public int ActiveSlotIndex { get; set; }
+
+            public string ActiveSlotKey { get; set; }
+
+            public ushort ActiveItemId { get; set; }
+
+            public int LoadedSchemaVersion { get; set; }
 
             public Dictionary<string, byte[]> SecondarySlots { get; }
         }
@@ -611,10 +718,24 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
             string profileId,
             int activeSlotIndex,
             IReadOnlyDictionary<string, byte[]> secondarySlots)
+            : this(seatIndex, profileId, activeSlotIndex, secondarySlots, string.Empty, 0)
+        {
+        }
+
+        /// <summary>Creates a new seat state snapshot carrying stable slot identity (<c>activeSlotKey</c> / <c>activeItemId</c>).</summary>
+        public VehicleSeatStateSnapshot(
+            byte seatIndex,
+            string profileId,
+            int activeSlotIndex,
+            IReadOnlyDictionary<string, byte[]> secondarySlots,
+            string activeSlotKey,
+            ushort activeItemId)
         {
             SeatIndex = seatIndex;
             ProfileId = profileId?.Trim() ?? string.Empty;
             ActiveSlotIndex = Math.Max(0, activeSlotIndex);
+            ActiveSlotKey = activeSlotKey?.Trim() ?? string.Empty;
+            ActiveItemId = activeItemId;
             SecondarySlots = secondarySlots ?? new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         }
 
@@ -626,6 +747,12 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
         /// <summary>Active weapon slot index (<c>0</c> = stock turret, <c>1..N</c> = secondary slot).</summary>
         public int ActiveSlotIndex { get; }
+
+        /// <summary>Stable weapon slot key corresponding to <see cref="ActiveSlotIndex"/> (empty for legacy v1 records).</summary>
+        public string ActiveSlotKey { get; }
+
+        /// <summary>Resolved Unturned weapon item ID for <see cref="ActiveSlotIndex"/> (0 for legacy v1 records).</summary>
+        public ushort ActiveItemId { get; }
 
         /// <summary>Defensive copies of saved secondary weapon slot states keyed by <c>slotKey</c>.</summary>
         public IReadOnlyDictionary<string, byte[]> SecondarySlots { get; }

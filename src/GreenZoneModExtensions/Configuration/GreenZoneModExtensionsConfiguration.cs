@@ -21,6 +21,21 @@ namespace GreenZone.ModExtensions.Configuration
         /// <summary>Enables or disables the <c>retractable-turret-hatch</c> module.</summary>
         public bool EnableRetractableTurretHatch { get; set; } = true;
 
+        /// <summary>Enables or disables the <c>explosion-zombie-alert</c> module.</summary>
+        public bool EnableExplosionZombieAlert { get; set; } = true;
+
+        /// <summary>Enables or disables the <c>guided-ordnance</c> module (SAM/ATGM guidance, flares, smoke obscuration).</summary>
+        public bool EnableGuidedOrdnance { get; set; }
+
+        /// <summary>Enables or disables the <c>mortar-artillery</c> module (Arma 2-style interactive artillery computer).</summary>
+        public bool EnableMortarArtillery { get; set; }
+
+        /// <summary>Enables or disables the <c>vehicle-raid-protection</c> module (restricts base raiding to configured vehicle engine types).</summary>
+        public bool EnableVehicleRaidProtection { get; set; } = true;
+
+        /// <summary>Enables or disables the <c>vehicle-ballistics</c> module (HE/AP/SAM damage multipliers and crew explosion protection inside armor).</summary>
+        public bool EnableVehicleBallistics { get; set; } = true;
+
         /// <summary>Optional list of module IDs explicitly disabled by the server operator.</summary>
         [XmlArray("DisabledModules")]
         [XmlArrayItem("ModuleId")]
@@ -35,6 +50,11 @@ namespace GreenZone.ModExtensions.Configuration
             EnableVehicleMultiWeapon = true;
             EnableUnderbarrelLauncher = true;
             EnableRetractableTurretHatch = true;
+            EnableExplosionZombieAlert = true;
+            EnableGuidedOrdnance = false;
+            EnableMortarArtillery = false;
+            EnableVehicleRaidProtection = true;
+            EnableVehicleBallistics = true;
             DisabledModules = new List<string>();
             DebugLogging = false;
         }
@@ -87,6 +107,36 @@ namespace GreenZone.ModExtensions.Configuration
 
             if (string.Equals(normalizedId, "retractable-turret-hatch", StringComparison.OrdinalIgnoreCase) &&
                 !EnableRetractableTurretHatch)
+            {
+                return false;
+            }
+
+            if (string.Equals(normalizedId, "explosion-zombie-alert", StringComparison.OrdinalIgnoreCase) &&
+                !EnableExplosionZombieAlert)
+            {
+                return false;
+            }
+
+            if (string.Equals(normalizedId, "guided-ordnance", StringComparison.OrdinalIgnoreCase) &&
+                !EnableGuidedOrdnance)
+            {
+                return false;
+            }
+
+            if (string.Equals(normalizedId, "mortar-artillery", StringComparison.OrdinalIgnoreCase) &&
+                !EnableMortarArtillery)
+            {
+                return false;
+            }
+
+            if (string.Equals(normalizedId, "vehicle-raid-protection", StringComparison.OrdinalIgnoreCase) &&
+                !EnableVehicleRaidProtection)
+            {
+                return false;
+            }
+
+            if (string.Equals(normalizedId, "vehicle-ballistics", StringComparison.OrdinalIgnoreCase) &&
+                !EnableVehicleBallistics)
             {
                 return false;
             }

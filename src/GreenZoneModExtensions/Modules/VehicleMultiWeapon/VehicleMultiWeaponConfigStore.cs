@@ -60,6 +60,15 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
             {
                 var raw = File.ReadAllText(configFilePath, Encoding.UTF8);
                 var config = Deserialize(raw, host, moduleId);
+                if (config.SchemaVersion < VehicleMultiWeaponConfig.CurrentSchemaVersion)
+                {
+                    config = MigrateToCurrentSchema(config, raw, host, out var shouldSave);
+                    if (shouldSave)
+                    {
+                        Save(config);
+                    }
+                }
+
                 host?.LogInfo(
                     moduleId,
                     $"Loaded {config.Profiles.Count} valid vehicle multi-weapon profile(s) from '{configFilePath}'.");
@@ -88,6 +97,199 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
             var json = Serialize(config);
             MinimalJson.AtomicWriteUtf8(configFilePath, json);
+        }
+
+        private VehicleMultiWeaponConfig MigrateToCurrentSchema(
+            VehicleMultiWeaponConfig oldCfg,
+            string oldRawJson,
+            IModExtensionsHost host,
+            out bool shouldSave)
+        {
+            shouldSave = false;
+            var prevVersion = oldCfg.SchemaVersion;
+            var backupPath = $"{configFilePath}.v{prevVersion}.bak";
+            try
+            {
+                MinimalJson.AtomicWriteUtf8(backupPath, oldRawJson);
+            }
+            catch (Exception ex)
+            {
+                host?.LogError(
+                    moduleId,
+                    $"Refusing to overwrite '{configFilePath}' during v{prevVersion} -> v{VehicleMultiWeaponConfig.CurrentSchemaVersion} migration because backup '{backupPath}' could not be written.",
+                    ex);
+                return oldCfg;
+            }
+
+            oldCfg.Profiles ??= new List<VehicleWeaponProfileConfig>();
+            var existingIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < oldCfg.Profiles.Count; i++)
+            {
+                var p = oldCfg.Profiles[i];
+                if (p != null && !string.IsNullOrWhiteSpace(p.ProfileId))
+                {
+                    existingIds.Add(p.ProfileId);
+                }
+            }
+
+            var defaults = VehicleMultiWeaponConfig.CreateDefault();
+            var addedCount = 0;
+            var updatedSlotCount = 0;
+            if (defaults.Profiles != null)
+            {
+                for (var i = 0; i < defaults.Profiles.Count; i++)
+                {
+                    var def = defaults.Profiles[i];
+                    if (def != null && !string.IsNullOrWhiteSpace(def.ProfileId) && existingIds.Add(def.ProfileId))
+                    {
+                        oldCfg.Profiles.Add(def);
+                        addedCount++;
+                    }
+                }
+            }
+
+            // A6: v2 -> v3 strictly auto-inserts coaxial M240C (49708) ONLY when built-in Bradley/Linebacker profiles
+            // still have their EXACT unmodified legacy 2-slot weapon IDs ([13940, 24304] / [13940, 31014]),
+            // never mutating admin-customized profiles!
+            if (prevVersion < 3)
+            {
+                for (var i = 0; i < oldCfg.Profiles.Count; i++)
+                {
+                    var p = oldCfg.Profiles[i];
+                    if (p == null || p.Weapons == null || p.Weapons.Count != 2)
+                    {
+                        continue;
+                    }
+
+                    var isExactLegacyBradley =
+                        string.Equals(p.ProfileId, "m2a3_bradley_gunner", StringComparison.OrdinalIgnoreCase) &&
+                        p.Weapons[0]?.ItemId == 13940 &&
+                        p.Weapons[1]?.ItemId == 24304;
+
+                    var isExactLegacyLinebacker =
+                        string.Equals(p.ProfileId, "m6_linebacker_gunner", StringComparison.OrdinalIgnoreCase) &&
+                        p.Weapons[0]?.ItemId == 13940 &&
+                        p.Weapons[1]?.ItemId == 31014;
+
+                    if (!isExactLegacyBradley && !isExactLegacyLinebacker)
+                    {
+                        continue;
+                    }
+
+                    p.Weapons.Insert(1, new WeaponSlotConfig
+                    {
+                        SlotKey = "coax_m240c",
+                        ItemId = 49708,
+                        ItemGuid = string.Empty,
+                        DefaultFiremode = WeaponSlotConfig.DefaultAutoFiremode,
+                        SwitchCooldownMs = WeaponSlotConfig.DefaultSwitchCooldownMs
+                    });
+                    updatedSlotCount++;
+                }
+            }
+
+            // v38 weapon-zoom split: v4 -> v5 upgrades untouched built-in slot weapon IDs ONLY:
+            //   - Bradley/Linebacker S1 coax_m240c: 49708 (open 1x) -> 49713 (digital IBAS coax 3.5x)
+            //   - M1117 S1 m2hb_50cal: 34703 (CROWS 3.5x) -> 49712 (M1117 optical M36E3 coax 2.5x)
+            //   - Removes untouched legacy ah1z_viper_pilot (12006 S0) so Sidewinder (49706) lives ONLY on ah1z_viper_gunner (S1)
+            var removedProfileCount = 0;
+            if (prevVersion < 5)
+            {
+                for (var i = oldCfg.Profiles.Count - 1; i >= 0; i--)
+                {
+                    var p = oldCfg.Profiles[i];
+                    if (p?.Weapons == null || string.IsNullOrWhiteSpace(p.ProfileId))
+                    {
+                        continue;
+                    }
+
+                    if (string.Equals(p.ProfileId, "ah1z_viper_pilot", StringComparison.OrdinalIgnoreCase) &&
+                        p.VehicleId == 12006 &&
+                        p.SeatIndex == 0 &&
+                        p.Weapons.Count == 2 &&
+                        p.Weapons[0]?.ItemId == 34700 &&
+                        string.IsNullOrEmpty(p.Weapons[0]?.ItemGuid) &&
+                        p.Weapons[1]?.ItemId == 49706 &&
+                        string.IsNullOrEmpty(p.Weapons[1]?.ItemGuid))
+                    {
+                        oldCfg.Profiles.RemoveAt(i);
+                        removedProfileCount++;
+                        continue;
+                    }
+
+                    ushort fromId = 0;
+                    ushort toId = 0;
+                    string targetSlotKey = null;
+
+                    if (string.Equals(p.ProfileId, "m2a3_bradley_gunner", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(p.ProfileId, "m6_linebacker_gunner", StringComparison.OrdinalIgnoreCase))
+                    {
+                        targetSlotKey = "coax_m240c";
+                        fromId = 49708;
+                        toId = 49713;
+                    }
+                    else if (string.Equals(p.ProfileId, "m1117_asv_gunner", StringComparison.OrdinalIgnoreCase))
+                    {
+                        targetSlotKey = "m2hb_50cal";
+                        fromId = 34703;
+                        toId = 49712;
+                    }
+
+                    if (targetSlotKey == null)
+                    {
+                        continue;
+                    }
+
+                    for (var j = 0; j < p.Weapons.Count; j++)
+                    {
+                        var slot = p.Weapons[j];
+                        if (slot != null &&
+                            string.Equals(slot.SlotKey, targetSlotKey, StringComparison.OrdinalIgnoreCase) &&
+                            slot.ItemId == fromId &&
+                            string.IsNullOrEmpty(slot.ItemGuid))
+                        {
+                            slot.ItemId = toId;
+                            updatedSlotCount++;
+                        }
+                    }
+                }
+            }
+
+            // v39 CROWS restoration + LAV-25 coax/smoke: v5 -> v6 restores untouched Stryker M1128 MGS S2 m2hb_50cal
+            // back to digital CROWS II (34703, 3.5x + LRF) while preserving any admin-customized itemId/itemGuid.
+            // (Missing built-in profile lav25_gunner [5802 S1: 13940/49713/31019] is appended above.)
+            if (prevVersion < 6)
+            {
+                for (var i = 0; i < oldCfg.Profiles.Count; i++)
+                {
+                    var p = oldCfg.Profiles[i];
+                    if (p?.Weapons == null ||
+                        !string.Equals(p.ProfileId, "stryker_m1128_mgs_commander", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    for (var j = 0; j < p.Weapons.Count; j++)
+                    {
+                        var slot = p.Weapons[j];
+                        if (slot != null &&
+                            string.Equals(slot.SlotKey, "m2hb_50cal", StringComparison.OrdinalIgnoreCase) &&
+                            slot.ItemId == 49712 &&
+                            string.IsNullOrEmpty(slot.ItemGuid))
+                        {
+                            slot.ItemId = 34703;
+                            updatedSlotCount++;
+                        }
+                    }
+                }
+            }
+
+            oldCfg.SchemaVersion = VehicleMultiWeaponConfig.CurrentSchemaVersion;
+            shouldSave = true;
+            host?.LogInfo(
+                moduleId,
+                $"Migrated vehicle-multi-weapon config v{prevVersion} -> v{oldCfg.SchemaVersion} in-place (backup saved to .v{prevVersion}.bak; appended {addedCount} missing built-in profile(s), updated/inserted {updatedSlotCount} slot(s), removed {removedProfileCount} legacy profile(s); preserved all custom profiles).");
+            return oldCfg;
         }
 
         /// <summary>Serializes <paramref name="config"/> to pretty-printed UTF-8 JSON.</summary>
@@ -166,7 +368,7 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
             var config = new VehicleMultiWeaponConfig
             {
-                SchemaVersion = VehicleMultiWeaponConfig.CurrentSchemaVersion,
+                SchemaVersion = 1,
                 PersistDebounceSeconds = VehicleMultiWeaponConfig.DefaultPersistDebounceSeconds,
                 OrphanCleanupIntervalSeconds = VehicleMultiWeaponConfig.DefaultOrphanCleanupIntervalSeconds,
                 Profiles = new List<VehicleWeaponProfileConfig>()
@@ -292,6 +494,11 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                 var slotObj = weaponsArr[j].AsObject();
                 if (slotObj == null)
                 {
+                    if (j == 0)
+                    {
+                        host?.LogWarning(moduleId, $"Skipping profile '{profileId}': primary weapon slot #0 is malformed (refusing to promote secondary slot to Slot 0).");
+                        return null;
+                    }
                     host?.LogWarning(moduleId, $"Profile '{profileId}' weapon #{j} is not a JSON object; skipping slot.");
                     continue;
                 }
@@ -299,6 +506,11 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                 var slotKey = ReadString(slotObj, "slotKey");
                 if (string.IsNullOrWhiteSpace(slotKey))
                 {
+                    if (j == 0)
+                    {
+                        host?.LogWarning(moduleId, $"Skipping profile '{profileId}': primary weapon slot #0 has empty 'slotKey' (refusing to promote secondary slot to Slot 0).");
+                        return null;
+                    }
                     host?.LogWarning(moduleId, $"Profile '{profileId}' weapon #{j} has empty 'slotKey'; skipping slot.");
                     continue;
                 }
@@ -314,6 +526,11 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
                 {
                     if (!itemIdVal.TryGetUInt16(out itemId))
                     {
+                        if (j == 0)
+                        {
+                            host?.LogWarning(moduleId, $"Skipping profile '{profileId}': primary weapon slot #0 '{slotKey}' has invalid 'itemId' (refusing to promote secondary slot to Slot 0).");
+                            return null;
+                        }
                         host?.LogWarning(moduleId, $"Profile '{profileId}' slot '{slotKey}' has invalid 'itemId'; skipping slot.");
                         continue;
                     }
@@ -330,6 +547,11 @@ namespace GreenZone.ModExtensions.Modules.VehicleMultiWeapon
 
                 if (itemId == 0 && string.IsNullOrEmpty(itemGuid))
                 {
+                    if (j == 0)
+                    {
+                        host?.LogWarning(moduleId, $"Skipping profile '{profileId}': primary weapon slot #0 '{slotKey}' missing itemId/itemGuid (refusing to promote secondary slot to Slot 0).");
+                        return null;
+                    }
                     host?.LogWarning(
                         moduleId,
                         $"Profile '{profileId}' slot '{slotKey}' must specify 'itemId' or 'itemGuid'; skipping slot.");

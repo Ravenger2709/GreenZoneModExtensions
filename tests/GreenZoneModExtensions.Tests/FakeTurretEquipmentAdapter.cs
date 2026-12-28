@@ -329,6 +329,18 @@ namespace GreenZone.ModExtensions.Tests
             return null;
         }
 
+        public ushort GetStockTurretItemId(uint vehicleInstanceId, byte seatIndex)
+        {
+            if (vehicles.TryGetValue(vehicleInstanceId, out var vehicle) &&
+                !vehicle.IsExploded &&
+                vehicle.Seats.TryGetValue(seatIndex, out var seat))
+            {
+                return seat.StockTurretItemId;
+            }
+
+            return 0;
+        }
+
         public void SetPassengerState(uint vehicleInstanceId, byte seatIndex, byte[] state)
         {
             if (state == null || state.Length < 18)

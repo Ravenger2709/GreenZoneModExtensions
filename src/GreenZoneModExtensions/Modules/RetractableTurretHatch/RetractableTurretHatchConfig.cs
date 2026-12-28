@@ -20,6 +20,15 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
         /// <summary>Default Armored SUV roof M134 gunner seat index (5th seat, 0-based).</summary>
         public const byte DefaultArmoredSuvGunnerSeatIndex = 4;
 
+        /// <summary>Default Stryker M1129 MC legacy Unturned vehicle ID.</summary>
+        public const ushort DefaultStrykerM1129VehicleId = 47728;
+
+        /// <summary>Default Stryker M1129 MC Unturned vehicle asset GUID.</summary>
+        public const string DefaultStrykerM1129VehicleGuid = "915eb3e4ecbe42769b95a49816b647c5";
+
+        /// <summary>Default Stryker M1129 MC 120mm mortar gunner seat index (3rd seat, 0-based).</summary>
+        public const byte DefaultStrykerM1129MortarSeatIndex = 2;
+
         /// <summary>Default interval in seconds for lightweight subscription and occupancy reconciliation.</summary>
         public const float DefaultReconcileIntervalSeconds = 0.25f;
 
@@ -61,7 +70,8 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
         public List<RetractableTurretHatchRule> Rules { get; set; } = new List<RetractableTurretHatchRule>();
 
         /// <summary>
-        /// Creates the built-in GreenZone default configuration including the Armored SUV (<c>ID 47712</c>).
+        /// Creates the built-in GreenZone default configuration including the Armored SUV (<c>ID 47712</c>)
+        /// and Stryker M1129 MC mortar bay (<c>ID 47728</c>).
         /// </summary>
         public static RetractableTurretHatchConfig CreateDefault()
         {
@@ -83,6 +93,18 @@ namespace GreenZone.ModExtensions.Modules.RetractableTurretHatch
                         VehicleGuid = DefaultArmoredSuvVehicleGuid,
                         GunnerSeatIndex = DefaultArmoredSuvGunnerSeatIndex,
                         FallbackCabinSeatIndices = new List<byte> { 1, 2, 3 },
+                        RequireRoofOpenForGunner = true,
+                        AutoSwapGunnerOnClose = true,
+                        ReopenIfCabinFull = true
+                    },
+                    new RetractableTurretHatchRule
+                    {
+                        RuleId = "stryker_m1129_mortar_bay",
+                        Enabled = true,
+                        VehicleId = DefaultStrykerM1129VehicleId,
+                        VehicleGuid = DefaultStrykerM1129VehicleGuid,
+                        GunnerSeatIndex = DefaultStrykerM1129MortarSeatIndex,
+                        FallbackCabinSeatIndices = new List<byte> { 1, 3, 4 },
                         RequireRoofOpenForGunner = true,
                         AutoSwapGunnerOnClose = true,
                         ReopenIfCabinFull = true
